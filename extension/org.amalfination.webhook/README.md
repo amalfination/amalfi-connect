@@ -203,8 +203,12 @@ capturing and sending but keeps the table and settings.
   the source lines are cited in `Civi/AmalfiWebhook/Entities.php`.
 - Unit tests (no CiviCRM needed): `phpunit` in this folder (PHPUnit 10+). With Docker:
   `docker run --rm -v "$PWD":/app -w /app jitesoft/phpunit:8.3 phpunit`.
-- End to end against a throwaway CiviCRM in Docker: `bash tests/e2e/run-local.sh`. It expects a
-  CiviCRM Docker Compose setup that is not published here; run it against your own.
+- End to end against a throwaway CiviCRM in Docker:
+  `CIVICRM_COMPOSE_FILE=/path/to/compose.yaml bash tests/e2e/run-local.sh`. Supply your own Compose
+  file with services `db` (MariaDB: database and user `civicrm`, password from MYSQL_PASSWORD),
+  `app` (the CiviCRM image with `cv`, serving on port 80) and `caddy` (switched off for the run); it
+  must read CIVICRM_VERSION, PHP_VERSION, MARIADB_VERSION, CADDY_VERSION, CIVICRM_HOST,
+  MYSQL_PASSWORD and MYSQL_ROOT_PASSWORD from the env file the script generates.
 - `tests/fixtures/cross_check.json` holds real request bodies, signed with a made-up test secret; Amalfination's
   receiver test suite posts them to its webhook route. Regenerate with
   `AMALFIWEBHOOK_WRITE_FIXTURE=1 phpunit` and copy it to the receiver.

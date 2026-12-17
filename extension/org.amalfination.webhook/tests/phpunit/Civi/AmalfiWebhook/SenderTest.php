@@ -170,7 +170,7 @@ class SenderTest extends TestCase {
   }
 
   public function testTheTopLevelIdIsTheRowSentNotAStaleQueuedId(): void {
-    // Review on civicrm-stage #2: untag then re-tag in bulk before a send leaves the item holding
+    // From code review: untag then re-tag in bulk before a send leaves the item holding
     // the deleted row's id; the row sent is the new one.
     $this->rows->contactTypes[12] = 'Individual';
     $this->rows->rows['EntityTag/12:5'] = ['id' => 301, 'entity_table' => 'civicrm_contact', 'entity_id' => 12, 'tag_id' => 5];
