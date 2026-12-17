@@ -1,7 +1,7 @@
 <?php
 /**
  * The 256 words of the key fingerprint. Identical to the server's list (fixture a110_wordpress_vectors.json,
- * checked by a test). Never reorder or edit: every fingerprint would change. Built by cyan (A-110).
+ * checked by a test). Never reorder or edit: every fingerprint would change. Built by cyan.
  *
  * @package AmalfiConnect
  */

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copy the CiviCRM extension into bundled/ so a release zip carries it. Built by cyan (A-110).
+# Copy the CiviCRM extension into bundled/ so a release zip carries it. Built by cyan.
 # Run from anywhere inside this repository. bundled/ is git-ignored (a copy, not a fork).
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"

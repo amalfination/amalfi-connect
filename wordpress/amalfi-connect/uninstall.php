@@ -1,7 +1,7 @@
 <?php
 /**
  * Disconnects from Amalfi (best effort) and removes everything the plugin stored.
- * Built by cyan (A-110).
+ * Built by cyan.
  *
  * @package AmalfiConnect
  */

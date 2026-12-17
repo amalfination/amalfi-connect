@@ -1,6 +1,6 @@
 # Amalfi Connect (WordPress plugin)
 
-Built by cyan (backlog A-110). Status: **skeleton, alpha**. Licence: GPL-3.0-or-later.
+Built by cyan. Status: **skeleton, alpha**. Licence: GPL-3.0-or-later.
 Needs WordPress 6.0+, PHP 8.1+; sync needs CiviCRM 6.x in the same WordPress.
 
 **Phase 1 of the sign-in design** (Amalfination's internal design, sections 4, 8 and 9). Phase 2 (signed sign-in hand-off) is later; menu links are plain links

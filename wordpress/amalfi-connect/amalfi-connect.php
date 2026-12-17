@@ -10,7 +10,7 @@
  * License URI:       https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain:       amalfi-connect
  *
- * Built by cyan (backlog A-110). Phase 1 of the sign-in design (connect, features, sync secret, menu
+ * Built by cyan. Phase 1 of the sign-in design (connect, features, sync secret, menu
  * links). The Phase 2 sign-in hand-off is later. See README.md.
  *
  * @package AmalfiConnect
