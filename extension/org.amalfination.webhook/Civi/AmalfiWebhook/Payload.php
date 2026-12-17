@@ -5,7 +5,7 @@ namespace Civi\AmalfiWebhook;
 /**
  * The message body and its signature. Pure.
  *
- * Shape (strategy section 5, Option C): Campaign In A Box's `{entity, action, id, data}` plus
+ * Shape: Campaign In A Box's `{entity, action, id, data}` plus
  * optional keys a receiver that does not know them ignores:
  *
  *   {"entity":"Individual","action":"update","id":123,"data":{...},

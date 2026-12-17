@@ -3,7 +3,7 @@
 namespace Civi\AmalfiWebhook;
 
 /**
- * What to do after one delivery attempt (strategy section 5, "Retry"). Pure.
+ * What to do after one delivery attempt. Pure.
  *
  * - 2xx: sent, however late. `data` is read and `sent_at` stamped at send time, so a late message
  *   carries the row as it is now and the receiver's 10-minute `sent_at` window does not refuse it.

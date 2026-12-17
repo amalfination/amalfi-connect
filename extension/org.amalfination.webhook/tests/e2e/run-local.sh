@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# End-to-end test on THIS machine: boots a throwaway CiviCRM (the repo's docker/compose.yaml with
-# Caddy switched off, app on 127.0.0.1:$E2E_PORT), installs this extension from the working tree,
+# End-to-end test on THIS machine: boots a throwaway CiviCRM (a Docker Compose file you supply, with
+# services `app` (CiviCRM) and `caddy`; Caddy is switched off, app on 127.0.0.1:$E2E_PORT), installs this extension from the working tree,
 # starts the stub receiver inside the app container, runs tests/e2e/run.php, checks the settings
 # page and a clean uninstall, then removes every container, volume and network it made.
 #
-#   bash extension/org.amalfination.webhook/tests/e2e/run-local.sh
+#   CIVICRM_COMPOSE_FILE=/path/to/compose.yaml bash extension/org.amalfination.webhook/tests/e2e/run-local.sh
 #
 # Needs Docker. Uses no AWS and no real secret: every password is generated for the run.
 set -euo pipefail
 
 EXT_DIR=$(cd "$(dirname "$0")/../.." && pwd)
-REPO_DIR=$(cd "$EXT_DIR/../.." && pwd)
+COMPOSE_FILE_IN=${CIVICRM_COMPOSE_FILE:-}
+[ -n "$COMPOSE_FILE_IN" ] && [ -f "$COMPOSE_FILE_IN" ] \
+  || { echo "ABORT: set CIVICRM_COMPOSE_FILE to a Docker Compose file for CiviCRM (services app + caddy)" >&2; exit 2; }
 PORT=${E2E_PORT:-18780}
 PROJECT=amalfiwebhook-e2e-$$
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/amalfiwebhook-e2e.XXXXXX")
@@ -38,7 +40,7 @@ services:
       - $EXT_DIR:$EXT_IN:ro
 EOF
 
-dc() { docker compose -p "$PROJECT" --env-file "$WORK/.env" -f "$REPO_DIR/docker/compose.yaml" -f "$WORK/override.yaml" "$@"; }
+dc() { docker compose -p "$PROJECT" --env-file "$WORK/.env" -f "$COMPOSE_FILE_IN" -f "$WORK/override.yaml" "$@"; }
 cleanup() {
   echo "== teardown ($PROJECT)"
   dc down -v --remove-orphans >/dev/null 2>&1 || true
