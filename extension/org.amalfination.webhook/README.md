@@ -205,7 +205,10 @@ capturing and sending but keeps the table and settings.
   `docker run --rm -v "$PWD":/app -w /app jitesoft/phpunit:8.3 phpunit`.
 - End to end against a throwaway CiviCRM in Docker:
   `CIVICRM_COMPOSE_FILE=/path/to/compose.yaml bash tests/e2e/run-local.sh`. Supply your own Compose
-  file with an `app` service (CiviCRM on port 80) and a `caddy` service (switched off for the run).
+  file with services `db` (MariaDB: database and user `civicrm`, password from MYSQL_PASSWORD),
+  `app` (the CiviCRM image with `cv`, serving on port 80) and `caddy` (switched off for the run); it
+  must read CIVICRM_VERSION, PHP_VERSION, MARIADB_VERSION, CADDY_VERSION, CIVICRM_HOST,
+  MYSQL_PASSWORD and MYSQL_ROOT_PASSWORD from the env file the script generates.
 - `tests/fixtures/cross_check.json` holds real request bodies, signed with a made-up test secret; Amalfination's
   receiver test suite posts them to its webhook route. Regenerate with
   `AMALFIWEBHOOK_WRITE_FIXTURE=1 phpunit` and copy it to the receiver.
