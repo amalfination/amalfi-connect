@@ -1,0 +1,41 @@
+# Built by cyan. Pure unit tests plus a secret scan; no WordPress, CiviCRM or database.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: sodium
+          tools: phpunit:10
+          coverage: none
+      - name: PHP syntax check
+        run: find wordpress extension -name '*.php' -not -path '*/vendor/*' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Plugin unit tests
+        working-directory: wordpress/amalfi-connect
+        run: phpunit
+      - name: CiviCRM extension unit tests
+        working-directory: extension/org.amalfination.webhook
+        run: phpunit
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret scan
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks git . --redact --no-banner --config .gitleaks.toml

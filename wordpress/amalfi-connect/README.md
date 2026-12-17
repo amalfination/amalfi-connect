@@ -1,0 +1,85 @@
+# Amalfi Connect (WordPress plugin)
+
+Built by cyan (backlog A-110). Status: **skeleton, alpha**. Licence: GPL-3.0-or-later.
+Needs WordPress 6.0+, PHP 8.1+; sync needs CiviCRM 6.x in the same WordPress.
+
+**Phase 1 of the sign-in design** (Amalfination's internal design, sections 4, 8 and 9). Phase 2 (signed sign-in hand-off) is later; menu links are plain links
+behind `HandoffInterface` (`Stub_Handoff`).
+
+## What it does
+
+1. **Sync.** Detects CiviCRM in the same WordPress. Installs and enables our CiviCRM extension
+   `org.amalfination.webhook` (in `extension/` of this repository), then points it at
+   `<Amalfi address>/api/v1/webhooks/civicrm/cib/<campaign id>` and switches it on. The extension
+   queues CiviCRM changes and sends them, signed with HMAC-SHA256 (`X-CIB-Signature`).
+2. **Menu.** An **Amalfi** admin menu. Feature links (Doorknocking, Maps, Volunteers, Website,
+   Comms) open whole Amalfi pages in the browser; nothing from Amalfi is rebuilt in PHP. Only
+   features switched on for the campaign get a link.
+3. **Status.** Connected campaign, connection state, extension state, sync queue, links shown.
+
+## Install
+
+1. Build a release zip: `bin/bundle-extension.sh` copies the extension into `bundled/` (git-ignored),
+   then zip the `amalfi-connect` folder. Upload via Plugins > Add New > Upload.
+2. Activate. Activation contacts nobody; it only stores default settings.
+3. An Amalfi administrator creates a connection code in Amalfi (Settings, WordPress connection):
+   `AMC-` and 24 characters, one use, 15 minutes.
+4. **Amalfi > Settings**: paste the code and press **Connect to Amalfi**. The plugin creates an
+   Ed25519 key pair on this site and registers the public key. The connection stays **pending**
+   and the page shows six **key words**: an Amalfi administrator must TYPE those words in Amalfi
+   (Settings, WordPress connection) to confirm. The plugin works the words out from its own key and
+   refuses an Amalfi answer that gives different ones. The site address must be https. Then press **Check connection** (status becomes Connected).
+5. Press **Install the CiviCRM extension**, then **Set up sync**. Set up sync asks Amalfi for a
+   NEW webhook secret (the old one stops working) and hands it to the extension.
+
+**wp-config.php.** Define `AMALFI_KEY` (a long random string) so the stored private key is
+encrypted under it; without it the site's `AUTH_KEY` and `SECURE_AUTH_KEY` salts are used, and if
+those change the plugin needs a new code. Define `CIVICRM_CRED_KEYS` (CiviCRM) or the sync secret
+is stored as plain text in the CiviCRM database. The plugin warns on its pages when either is missing.
+
+**If the extension cannot be installed automatically** (no bundled copy, or the extensions
+directory is not writable), the plugin says so. Then: copy the folder `org.amalfination.webhook` into
+CiviCRM's extensions directory (WordPress default `wp-content/uploads/civicrm/ext/`), open CiviCRM
+**Administer > System Settings > Extensions**, click **Refresh**, install **Amalfination Webhook
+Sender** (or from a shell: `cv api3 Extension.refresh` then `cv api3 Extension.install keys=org.amalfination.webhook`), and press the install button again. Cron must run every minute (see the extension README).
+
+## What data leaves the site, and where it goes
+
+- **From this plugin** to the Amalfi address you set (https only), signed with this site's key
+  (no secret is sent): on Connect, the code, this site's address (`home_url()`), the PUBLIC key,
+  plugin, WordPress and CiviCRM versions; then signed requests to read the features list (cached
+  5 minutes), check status, ask for a webhook secret, rotate the key (automatically every 90 days
+  when you press Check connection) and disconnect (also on uninstall). Menu links send the browser to
+  `<Amalfi>/wp/open?c=<connection id>&page=<page>`. No user data is sent in Phase 1.
+- **From the CiviCRM extension** (once sync is on): changes to Individuals' contact details,
+  tags, groups, events, participants and contributions go to the webhook address above. The full
+  list, and what is never sent, is in the extension's README.
+- **Stored in WordPress options:** Amalfi address; connection id, key id, campaign name and id,
+  fingerprint, status; the private key, **encrypted** (never plain). The webhook secret is passed
+  straight to CiviCRM, which stores it (encrypted when the site has CiviCRM credential keys).
+- Nothing is sent to anyone else. No analytics.
+
+## Known gaps
+
+- "Last delivery" time: the extension deletes a row once sent and keeps no last-success time, so the
+  status panel shows the sync job's last run and queue counts instead. A true last-delivery time
+  needs a small extension change or an Amalfi-side value.
+- Deactivating does not disconnect (only uninstall does), so routine plugin updates cannot drop the connection.
+- Phase 2 (sign-in hand-off, `links/revoke` on user deletion) is not built.
+- Not run on a real WordPress, CiviCRM or against a live Amalfi server yet.
+- The stage CiviCRM testbed is standalone CiviCRM, not WordPress.
+
+Disconnect: only a confirmed connection can also stop CiviCRM sync (Amalfi replaces the webhook
+secret, so deliveries are refused); a pending one cannot, so the option is not offered and the
+plugin says sync was left running. Amalfi's reply (`sync_stopped`, `sync_stop_error`) is shown in
+plain words. Local state is cleared in every case.
+
+## Development
+
+```
+docker run --rm -v "$PWD":/app -w /app jitesoft/phpunit:8.3 phpunit    # no WordPress needed
+# tests/fixtures/a110_wordpress_vectors.json is the server's own fixture (see tests/fixtures/README.md)
+```
+
+Uninstalling the plugin deletes its options. It leaves the CiviCRM extension alone (removing it
+would stop sync silently); uninstall that in CiviCRM if wanted.

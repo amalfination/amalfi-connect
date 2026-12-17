@@ -1,0 +1,8 @@
+# Built by cyan. The test-vector file holds tokens signed with TEST keys derived from public
+# strings (see wordpress/amalfi-connect/tests/fixtures/README.md). Nothing else is allowlisted.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated test vectors (test keys only)"
+paths = ['''wordpress/amalfi-connect/tests/fixtures/a110_wordpress_vectors\.json''']

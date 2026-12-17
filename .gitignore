@@ -1,0 +1,7 @@
+vendor/
+bundled/
+.phpunit.result.cache
+.phpunit.cache/
+composer.lock
+*.zip
+.DS_Store
