@@ -6,9 +6,8 @@ use AmalfiConnect\Settings_Validator;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Runs the server's own fixture (tests/fixtures/a110_wordpress_vectors.json, amalfination PR #1209
- * commit a619e8a) through the plugin's signer, fingerprint and code rules. Where the fixture gives
- * bytes the plugin must reproduce them exactly; tokens the server refuses must not be ones the plugin
+ * Runs the server's own fixture (tests/fixtures/a110_wordpress_vectors.json) through the plugin's
+ * signer, fingerprint and code rules. Where the fixture gives bytes the plugin must reproduce them exactly; tokens the server refuses must not be ones the plugin
  * would ever produce. Ed25519 is deterministic, so identical input gives identical bytes.
  */
 final class VectorsTest extends TestCase {

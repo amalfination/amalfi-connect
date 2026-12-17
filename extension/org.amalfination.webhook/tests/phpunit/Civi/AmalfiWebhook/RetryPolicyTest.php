@@ -47,7 +47,7 @@ class RetryPolicyTest extends TestCase {
   }
 
   public function testTheFirstFailureStartsTheWindowHoweverLateItIs(): void {
-    // Review on civicrm-stage #2: after 30 hours of cron downtime, the first failed attempt must
+    // From code review: after 30 hours of cron downtime, the first failed attempt must
     // be retried, not failed at once. NULL = no earlier failed attempt: the window starts now.
     $d = RetryPolicy::decide(1, NULL, 30 * 3600, 503);
     $this->assertSame('retry', $d['outcome']);
