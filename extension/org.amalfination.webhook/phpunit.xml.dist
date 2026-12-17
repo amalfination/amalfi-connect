@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!-- Pure unit tests: no CiviCRM, no database. Run: phpunit (PHPUnit 10 or later) from this folder. -->
+<phpunit bootstrap="tests/phpunit/bootstrap.php" colors="true" cacheDirectory="/tmp/amalfiwebhook-phpunit-cache">
+  <testsuites>
+    <testsuite name="org.amalfination.webhook">
+      <directory suffix="Test.php">./tests/phpunit</directory>
+    </testsuite>
+  </testsuites>
+</phpunit>

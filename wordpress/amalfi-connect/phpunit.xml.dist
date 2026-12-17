@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!-- Pure unit tests: no WordPress, no database. Run `phpunit` (10+) from this folder. Built by cyan. -->
+<phpunit bootstrap="tests/bootstrap.php" colors="true">
+  <testsuites>
+    <testsuite name="amalfi-connect">
+      <directory suffix="Test.php">./tests/phpunit</directory>
+    </testsuite>
+  </testsuites>
+</phpunit>

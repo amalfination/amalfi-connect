@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<extension key="org.amalfination.webhook" type="module">
+  <file>amalfiwebhook</file>
+  <name>Amalfination Webhook Sender</name>
+  <description>Sends changes to contacts, tags, groups, events, participants and contributions to one HTTPS webhook (built for Amalfination), signed with HMAC-SHA256, queued and retried. Never sends from inside a save.</description>
+  <license>GPL-3.0-or-later</license>
+  <maintainer>
+    <author>Amalfination</author>
+    <email>support@amalfination.com</email>
+  </maintainer>
+  <urls>
+    <url desc="Licensing">https://www.gnu.org/licenses/gpl-3.0.html</url>
+  </urls>
+  <releaseDate>2026-12-10</releaseDate>
+  <version>1.0.0-alpha1</version>
+  <develStage>alpha</develStage>
+  <compatibility>
+    <ver>6.0</ver>
+  </compatibility>
+  <php_compatibility>
+    <ver>8.1</ver>
+    <ver>8.2</ver>
+    <ver>8.3</ver>
+    <ver>8.4</ver>
+  </php_compatibility>
+  <comments>Payload: {entity, action, id, data, event_id, occurred_at, sent_at, schema, site}; header X-CIB-Signature (hex HMAC-SHA256 of the body). See README.md.</comments>
+  <classloader>
+    <psr0 prefix="CRM_" path="."/>
+    <psr4 prefix="Civi\" path="Civi"/>
+  </classloader>
+  <upgrader>CRM_Amalfiwebhook_Upgrader</upgrader>
+  <mixins>
+    <mixin>menu-xml@1.0.0</mixin>
+    <mixin>mgd-php@1.0.0</mixin>
+    <mixin>setting-php@1.0.0</mixin>
+    <mixin>smarty@1.0.3</mixin>
+  </mixins>
+  <civix>
+    <namespace>CRM/Amalfiwebhook</namespace>
+    <format>25.10.2</format>
+  </civix>
+</extension>

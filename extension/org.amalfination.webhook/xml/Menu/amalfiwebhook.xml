@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<menu>
+  <item>
+    <path>civicrm/admin/amalfiwebhook</path>
+    <page_callback>CRM_Amalfiwebhook_Form_Settings</page_callback>
+    <title>Amalfination Webhook Settings</title>
+    <access_arguments>administer CiviCRM</access_arguments>
+  </item>
+  <item>
+    <path>civicrm/admin/amalfiwebhook/queue</path>
+    <page_callback>CRM_Amalfiwebhook_Page_Queue</page_callback>
+    <title>Amalfination Webhook Queue</title>
+    <access_arguments>administer CiviCRM</access_arguments>
+  </item>
+</menu>
