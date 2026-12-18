@@ -43,10 +43,23 @@ final class Fake_Civi_Api implements \AmalfiConnect\Civi_ApiInterface {
 	public array $calls = array();
 	/** @var array<int,array> */
 	public array $v3params = array();
+	/** @var array<string,array> last params per "Entity.action" for v4 */
+	public array $v4params = array();
 	/** Extension.get answers, consumed in order; the last one repeats. */
 	public array $get_answers = array();
 	public array $throw = array(); // "v3 Extension.refresh" => true
 	public bool $v4_get_throws = false;
+
+	public ?int $job_epoch = null;
+	public bool $job_epoch_throws = false;
+
+	public function job_last_run_epoch( string $api_entity, string $api_action ): ?int {
+		$this->calls[] = 'sql job_last_run_epoch';
+		if ( $this->job_epoch_throws ) {
+			throw new \RuntimeException( 'boom' );
+		}
+		return $this->job_epoch;
+	}
 
 	public function ready(): bool {
 		return $this->ready;
@@ -54,6 +67,13 @@ final class Fake_Civi_Api implements \AmalfiConnect\Civi_ApiInterface {
 
 	public function v4( string $entity, string $action, array $params = array() ): array {
 		$this->calls[] = "v4 $entity.$action";
+		$this->v4params[ "$entity.$action" ] = $params;
+		if ( ! empty( $this->throw[ "v4 $entity.$action" ] ) ) {
+			throw new \RuntimeException( 'boom' );
+		}
+		if ( 'Setting' === $entity && 'set' === $action ) {
+			return array();
+		}
 		if ( $this->v4_get_throws ) {
 			throw new \RuntimeException( 'boom' );
 		}

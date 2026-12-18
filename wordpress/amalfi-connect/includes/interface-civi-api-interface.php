@@ -20,6 +20,12 @@ interface Civi_ApiInterface {
 	/** @return array<int,array<string,mixed>> Rows. Throws on error. */
 	public function v4( string $entity, string $action, array $params = array() ): array;
 
+	/**
+	 * The scheduled job's last run as epoch seconds (read-only SQL UNIX_TIMESTAMP), which is the same
+	 * instant whatever time zone the database connection uses. Null if never run or unreadable.
+	 */
+	public function job_last_run_epoch( string $api_entity, string $api_action ): ?int;
+
 	/** @return array<string,mixed> Throws on error. */
 	public function v3( string $entity, string $action, array $params = array() ): array;
 }

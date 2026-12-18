@@ -20,8 +20,16 @@ try {
 	unset( $e );
 }
 
+try {
+	// Switch the CiviCRM extension's sending off and drop its secret, so it does not keep queueing
+	// and failing against a connection that no longer exists. Best effort; the extension stays installed.
+	( new \AmalfiConnect\Civi_Sync() )->stop_sending();
+} catch ( \Throwable $e ) {
+	unset( $e );
+}
+
 delete_option( 'amalfi_connect_settings' );
 delete_option( 'amalfi_connect_state' );
 delete_transient( 'amalfi_connect_features' );
-// The CiviCRM extension and its settings are left alone: removing them would stop sync silently.
-// Uninstall that in CiviCRM (Administer > System Settings > Extensions) if wanted.
+// The CiviCRM extension stays installed (sending is switched off above). Uninstall it in CiviCRM
+// (Administer > System Settings > Extensions) if wanted.

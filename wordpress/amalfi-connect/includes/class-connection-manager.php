@@ -223,12 +223,12 @@ final class Connection_Manager {
 			if ( 'connection_revoked' === $r['error'] ) {
 				return new Connection_Result( true, 'Disconnected. Amalfi had already revoked this connection.' );
 			}
-			return new Connection_Result( true, 'Disconnected here. Amalfi could not be reached; ask an Amalfi administrator to disconnect the site there too.' . ( $stop ? ' CiviCRM sync was NOT stopped: ask them to stop it, or replace the webhook secret in Amalfi.' : '' ) );
+			return new Connection_Result( true, 'Disconnected here. Amalfi could not be reached; ask an Amalfi administrator to disconnect the site there too.' . ( $stop ? ' Amalfi did NOT replace the webhook secret: ask them to stop CiviCRM sync there, or replace the secret in Amalfi.' : '' ) );
 		}
 		$msg = 'Disconnected.';
 		if ( ! $stop ) {
 			$msg .= $stop_sync
-				? ' CiviCRM sync was left running: stopping it is only possible once an Amalfi administrator has confirmed the connection.'
+				? ' Amalfi kept its webhook secret: replacing it is only possible once an Amalfi administrator has confirmed the connection.'
 				: ' CiviCRM sync was left running.';
 		} elseif ( array_key_exists( 'sync_stopped', $r['json'] ) ) {
 			$err = $r['json']['sync_stop_error'] ?? null;

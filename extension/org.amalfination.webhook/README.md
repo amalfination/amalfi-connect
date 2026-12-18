@@ -10,8 +10,10 @@ participants and contributions within about a minute.
 - Signs every message with a shared secret (HMAC-SHA256), retries with backoff for up to 24 hours,
   and lists anything it gave up on.
 
-Status: **alpha** (1.0.0-alpha1). Tested end to end on CiviCRM 6.20.0 Standalone. Not yet run on
-WordPress or Drupal, and not yet run with CiviVolunteer installed.
+Status: **alpha** (1.0.0-alpha1). Tested end to end on CiviCRM 6.20.0 Standalone, and on WordPress
+7.2 with CiviCRM 6.21.2 (2026-12-18, driven by the Amalfi Connect plugin against a live Amalfi
+server: contact, phone and tag delivery). Not yet run on Drupal, and not yet run with CiviVolunteer
+installed.
 
 ---
 
@@ -151,6 +153,12 @@ their next try). Two runs never overlap.
 **See the queue:** **Administer > System Settings > Amalfination Webhook Queue**
 (`civicrm/admin/amalfiwebhook/queue`) lists pending and failed messages: entity, record id,
 action, attempts, last HTTP status and reason. It never shows record contents.
+
+**API keys.** The `cv api4` commands below need a CiviCRM API key for the contact you run them as
+(or run `cv` on the server, which needs none). An API key must be **at most 32 characters**:
+`civicrm_contact.api_key` is `varchar(32)`, and a longer key is silently truncated when saved, so
+the key you hold no longer matches the stored one and authentication fails. This extension itself
+does not use an API key.
 
 **Failed messages stay failed** until you act. A new change to the same record also revives it.
 Using the API Explorer (**Support > Developer > API Explorer v4**, entity `AmalfiWebhook`) or `cv`:
