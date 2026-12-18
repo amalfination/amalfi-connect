@@ -30,6 +30,20 @@ final class CiviSyncTargetTest extends TestCase {
 		return array_values( array_filter( $this->api->calls, static function ( $c ) { return 'v4 Setting.set' === $c; } ) );
 	}
 
+	public function test_targets_is_true_only_for_this_exact_campaign(): void {
+		$sync = new Civi_Sync( $this->api );
+		$this->target( $this->wanted() . '/' );
+		$this->assertTrue( $sync->targets( $this->wanted() ), 'same host and campaign, trailing slash ignored' );
+		$this->target( $this->wanted( self::HOST, 'another-campaign' ) );
+		$this->assertFalse( $sync->targets( $this->wanted() ), 'another campaign on the same CiviCRM: leave its sending alone' );
+		$this->target( '' );
+		$this->assertFalse( $sync->targets( $this->wanted() ), 'nothing configured: nothing to stop' );
+		$this->target( 'not a webhook address' );
+		$this->assertFalse( $sync->targets( $this->wanted() ), 'unparseable: do not touch' );
+		$this->api->setting_get_throws = true;
+		$this->assertFalse( $sync->targets( $this->wanted() ), 'unreadable: do not touch' );
+	}
+
 	public function test_different_campaign_on_the_same_host_is_refused_naming_host_and_id(): void {
 		$this->target( $this->wanted( self::HOST, self::ID_B ) );
 		$r = ( new Civi_Sync( $this->api ) )->configure( $this->wanted(), self::SECRET );

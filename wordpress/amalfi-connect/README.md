@@ -64,8 +64,8 @@ Sender** (or from a shell: `cv api3 Extension.refresh` then `cv api3 Extension.i
 - **One WordPress site per campaign** is supported. Each site keeps its own connection.
 - **A WordPress multisite network** where every site has its own CiviCRM is supported. Deleting the
   plugin from the network admin disconnects every site that is connected (best effort, one site's
-  failure does not stop the others), switches each site's CiviCRM extension off and deletes each
-  site's plugin options.
+  failure does not stop the others), switches each site's CiviCRM extension off where it sends to
+  that site's own campaign, and deletes each site's plugin options.
 - **Several campaigns sharing one CiviCRM is NOT supported.** The CiviCRM extension has a single
   target and secret and queues every contact, so a second campaign would either receive the first
   campaign's contacts or silently take its sync away. Set up sync therefore refuses, naming the
@@ -89,9 +89,10 @@ Sender** (or from a shell: `cv api3 Extension.refresh` then `cv api3 Extension.i
 2026-12-18: connect, fingerprint confirmation, sync set-up, contact, phone and tag delivery, and
 disconnect stopping deliveries.
 
-Disconnect (and uninstall): when sync is stopped the plugin also switches the CiviCRM extension's
-sending off and removes its secret, so edits in CiviCRM are no longer queued and refused. The
-extension stays installed. Pressing **Install the CiviCRM extension** on an installed extension
+Disconnect: when sync is stopped the plugin also switches the CiviCRM extension's sending off and
+removes its secret, so edits in CiviCRM are no longer queued and refused. Uninstall does the same,
+but only when the extension sends to this site's own campaign (so it never switches off sending
+that belongs to another campaign). The extension stays installed. Pressing **Install the CiviCRM extension** on an installed extension
 upgrades it when the plugin carries a newer version (it swaps the folder in one step, then runs
 CiviCRM's refresh and upgrade).
 
@@ -107,5 +108,5 @@ docker run --rm -v "$PWD":/app -w /app jitesoft/phpunit:8.3 phpunit    # no Word
 # tests/fixtures/a110_wordpress_vectors.json is the server's own fixture (see tests/fixtures/README.md)
 ```
 
-Uninstalling the plugin deletes its options. It leaves the CiviCRM extension alone (removing it
+Uninstalling the plugin deletes its options. It leaves the CiviCRM extension installed (removing it
 would stop sync silently); uninstall that in CiviCRM if wanted.

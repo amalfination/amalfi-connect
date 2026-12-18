@@ -15,9 +15,10 @@ final class Wp_Site_Operations implements Site_OperationsInterface {
 		return false !== get_option( Plugin::OPTION_SETTINGS, false ) || false !== get_option( Option_State_Store::OPTION, false );
 	}
 
+	/** Any stored connection, whatever its status (pending, active or revoked). */
 	public function is_connected(): bool {
 		$s = get_option( Option_State_Store::OPTION, array() );
-		return is_array( $s ) && ! empty( $s );
+		return is_array( $s ) && ! empty( $s['connection_id'] );
 	}
 
 	public function disconnect(): void {
@@ -27,8 +28,17 @@ final class Wp_Site_Operations implements Site_OperationsInterface {
 
 	public function stop_sending(): void {
 		// Switch the CiviCRM extension's sending off and drop its secret, so it does not keep queueing
-		// and failing against a connection that no longer exists. The extension stays installed.
-		( new Civi_Sync() )->stop_sending();
+		// and failing against a connection that no longer exists, but ONLY when it sends to this
+		// site's own campaign: on a CiviCRM shared with another site the sending may be that site's.
+		// Runs before disconnect(), which clears the stored campaign. The extension stays installed.
+		$s = get_option( Option_State_Store::OPTION, array() );
+		if ( ! is_array( $s ) || empty( $s['base_url'] ) || empty( $s['division_id'] ) ) {
+			return;
+		}
+		$sync = new Civi_Sync();
+		if ( $sync->targets( Settings_Validator::webhook_url( (string) $s['base_url'], (string) $s['division_id'] ) ) ) {
+			$sync->stop_sending();
+		}
 	}
 
 	public function delete_options(): void {

@@ -38,8 +38,9 @@ final class Uninstaller {
 
 	/** The current site, exactly as uninstall always did it: every step, each best effort. */
 	public function clean_current_site(): void {
-		$this->attempt( array( $this->ops, 'disconnect' ) );
+		// Stop sending first: it needs the stored campaign, which disconnect() clears.
 		$this->attempt( array( $this->ops, 'stop_sending' ) );
+		$this->attempt( array( $this->ops, 'disconnect' ) );
 		$this->attempt( array( $this->ops, 'delete_options' ) );
 	}
 

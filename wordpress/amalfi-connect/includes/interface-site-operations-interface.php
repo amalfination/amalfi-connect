@@ -15,7 +15,7 @@ interface Site_OperationsInterface {
 	/** Does the current site hold any of the plugin's options? */
 	public function has_options(): bool;
 
-	/** Does the current site hold a connection (pending or active) to Amalfi? */
+	/** Does the current site hold a connection to Amalfi, in any status (pending, active or revoked)? */
 	public function is_connected(): bool;
 
 	/** Tell Amalfi (best effort) and clear local connection state. */

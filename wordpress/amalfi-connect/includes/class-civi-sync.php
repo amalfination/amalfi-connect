@@ -435,6 +435,23 @@ final class Civi_Sync {
 	 * cannot be understood, blocks the change: fail safe. The same host and campaign, or nothing
 	 * set, is fine. Never includes the secret.
 	 */
+	/**
+	 * True only when the extension's current target is exactly this webhook address's campaign
+	 * (same host and campaign id). Used before switching sending off on uninstall: on a CiviCRM
+	 * shared with another site, the sending may belong to that site, so it is left alone. Any doubt
+	 * (unreadable, empty, unparseable) answers false.
+	 */
+	public function targets( string $webhook_url ): bool {
+		try {
+			$cur = $this->current_target();
+		} catch ( \Throwable $e ) {
+			return false;
+		}
+		$have = self::parse_target( $cur['url'] );
+		$want = self::parse_target( $webhook_url );
+		return null !== $have && null !== $want && $have === $want;
+	}
+
 	public function refusal_for( string $webhook_url ): ?string {
 		$fix = 'Sharing one CiviCRM between campaigns is not supported: the extension has a single target and queues every contact. A CiviCRM administrator must clear the target in CiviCRM (Administer > System Settings > Amalfination Webhook) first, and only if that other campaign is truly gone.';
 		try {

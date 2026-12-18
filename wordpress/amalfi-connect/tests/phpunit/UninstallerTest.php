@@ -52,7 +52,7 @@ final class UninstallerTest extends TestCase {
 		$r = $this->make( array( 1, 2, 3 ) )->clean_network();
 		$this->assertSame( array( 'visited' => 3, 'cleaned' => 3, 'failed' => 0 ), $r );
 		$this->assertSame(
-			array( '1:disconnect', '1:stop', '1:delete', '2:disconnect', '2:stop', '2:delete', '3:disconnect', '3:stop', '3:delete' ),
+			array( '1:stop', '1:disconnect', '1:delete', '2:stop', '2:disconnect', '2:delete', '3:stop', '3:disconnect', '3:delete' ),
 			$this->ops->log
 		);
 		$this->assertSame( 3, $this->restores );
@@ -129,6 +129,6 @@ final class UninstallerTest extends TestCase {
 		$this->ops->blog     = 1;
 		$this->ops->throw_on = array( '1:disconnect' => true );
 		( new Uninstaller( $this->ops ) )->clean_current_site();
-		$this->assertSame( array( '1:disconnect', '1:stop', '1:delete' ), $this->ops->log );
+		$this->assertSame( array( '1:stop', '1:disconnect', '1:delete' ), $this->ops->log );
 	}
 }
