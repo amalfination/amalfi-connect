@@ -172,10 +172,22 @@ final class CiviSyncTest extends TestCase {
 		$r = ( new Civi_Sync( $this->api ) )->stop_sending();
 		$this->assertTrue( $r['ok'] );
 		$this->assertSame( array( 'v4 Setting.set' ), $this->api->calls );
+		$this->assertFalse( $this->api->v4params['Setting.set']['checkPermissions'] );
 		$this->assertSame(
 			array( 'amalfiwebhook_enabled' => false, 'amalfiwebhook_secret' => '' ),
 			$this->api->v4params['Setting.set']['values']
 		);
+	}
+
+	public function test_only_stop_sending_turns_permission_checks_off(): void {
+		$this->api->get_answers = array( $this->row( 'installed' ) );
+		$sync                   = new Civi_Sync( $this->api );
+		$sync->extension_status();
+		$sync->health();
+		$this->assertArrayNotHasKey( 'checkPermissions', $this->api->v4params['Extension.get'] );
+		foreach ( $this->api->v4params as $key => $params ) {
+			$this->assertArrayNotHasKey( 'checkPermissions', $params, $key );
+		}
 	}
 
 	public function test_stop_sending_failure_is_reported_not_thrown(): void {
@@ -193,14 +205,22 @@ final class CiviSyncTest extends TestCase {
 
 	/* ---- time zone ---- */
 
-	public function test_job_time_is_shown_in_the_site_zone_with_the_zone_named(): void {
-		$this->assertSame(
-			'2026-12-18 20:31:31 AEDT (+11:00)',
-			Civi_Sync::local_time( '2026-12-18 09:31:31', new \DateTimeZone( 'Australia/Sydney' ) )
-		);
+	public function test_epoch_is_shown_in_the_site_zone_with_the_zone_named(): void {
+		$e = 1797611208; // 2026-12-19 03:26:48 +11:00 = 2026-12-18 16:26:48 UTC
+		$this->assertSame( '2026-12-19 03:26:48 AEDT (+11:00)', Civi_Sync::local_time( $e, new \DateTimeZone( 'Australia/Sydney' ) ) );
+		$this->assertSame( '2026-12-19 00:26:48 AWST (+08:00)', Civi_Sync::local_time( $e, new \DateTimeZone( 'Australia/Perth' ) ) );
+		$this->assertSame( '2026-12-18 16:26:48 UTC (+00:00)', Civi_Sync::local_time( $e, new \DateTimeZone( 'UTC' ) ) );
 	}
 
-	public function test_unparseable_job_time_is_returned_as_is(): void {
-		$this->assertSame( 'never', Civi_Sync::local_time( 'never', new \DateTimeZone( 'Australia/Sydney' ) ) );
+	public function test_health_prefers_the_epoch_and_keeps_text_as_fallback(): void {
+		$this->api->job_epoch = 1797611208;
+		$h                    = ( new Civi_Sync( $this->api ) )->health();
+		$this->assertSame( 1797611208, $h['job_last_run_epoch'] );
+	}
+
+	public function test_health_without_epoch_leaves_it_null_and_does_not_fail(): void {
+		$this->api->job_epoch_throws = true;
+		$h                           = ( new Civi_Sync( $this->api ) )->health();
+		$this->assertNull( $h['job_last_run_epoch'] );
 	}
 }

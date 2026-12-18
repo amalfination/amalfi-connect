@@ -356,10 +356,13 @@ final class Civi_Sync {
 				'Setting',
 				'set',
 				array(
-					'values' => array(
+					'values'           => array(
 						'amalfiwebhook_enabled' => false,
 						'amalfiwebhook_secret'  => '',
 					),
+					// No CiviCRM user is signed in when this runs from uninstall or a bare CLI. The callers
+					// are already gated by WordPress (capability and nonce, or its uninstall flow).
+					'checkPermissions' => false,
 				)
 			);
 		} catch ( \Throwable $e ) {
@@ -374,17 +377,9 @@ final class Civi_Sync {
 		);
 	}
 
-	/**
-	 * Show a time CiviCRM reports (UTC, "Y-m-d H:i:s") in the site's own time zone, with the zone.
-	 * Anything unparseable is returned as it came.
-	 */
-	public static function local_time( string $utc, \DateTimeZone $zone ): string {
-		try {
-			$t = new \DateTimeImmutable( $utc, new \DateTimeZone( 'UTC' ) );
-		} catch ( \Throwable $e ) {
-			return $utc;
-		}
-		return $t->setTimezone( $zone )->format( 'Y-m-d H:i:s T (P)' );
+	/** Show an instant (epoch seconds) in the given zone, with the zone named. */
+	public static function local_time( int $epoch, \DateTimeZone $zone ): string {
+		return ( new \DateTimeImmutable( '@' . $epoch ) )->setTimezone( $zone )->format( 'Y-m-d H:i:s T (P)' );
 	}
 
 	/**
@@ -392,14 +387,23 @@ final class Civi_Sync {
 	 * "last successful delivery" time (sent rows leave the queue), so this reports the scheduled
 	 * job's last run and the queue counts. See README, "Known gaps".
 	 *
-	 * @return array{pending:?int,failed:?int,job_last_run:?string}
+	 * job_last_run_epoch is the unambiguous instant; job_last_run is zone-less text in the database
+	 * connection's own zone, kept only as a fallback.
+	 *
+	 * @return array{pending:?int,failed:?int,job_last_run:?string,job_last_run_epoch:?int}
 	 */
 	public function health(): array {
 		$out = array(
 			'pending'      => null,
 			'failed'       => null,
 			'job_last_run' => null,
+			'job_last_run_epoch' => null,
 		);
+		try {
+			$out['job_last_run_epoch'] = $this->api->job_last_run_epoch( 'Job', 'amalfi_webhook_send' );
+		} catch ( \Throwable $e ) {
+			unset( $e ); // Fall back to the text below.
+		}
 		try {
 			$out['pending'] = count( $this->api->v4( 'AmalfiWebhook', 'getQueue', array( 'status' => 'pending' ) ) );
 			$out['failed']  = count( $this->api->v4( 'AmalfiWebhook', 'getQueue', array( 'status' => 'failed' ) ) );
