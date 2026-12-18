@@ -211,6 +211,11 @@ final class Civi_Sync {
 	public function replace_extension_files( string $src, string $live ): ?string {
 		$new = $live . '.amalfi-new';
 		$old = $live . '.amalfi-old';
+		// An earlier swap that died between its two renames leaves the old copy as the ONLY copy:
+		// put it back before anything else, never delete it.
+		if ( ! file_exists( $live ) && is_dir( $old ) && ! @rename( $old, $live ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			return 'an earlier upgrade was interrupted and its saved copy could not be restored';
+		}
 		foreach ( array( $new, $old ) as $leftover ) {
 			if ( file_exists( $leftover ) && ! self::remove_tree( $leftover ) ) {
 				return 'could not clear a leftover folder';

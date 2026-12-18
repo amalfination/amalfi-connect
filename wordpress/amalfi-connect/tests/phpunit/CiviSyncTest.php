@@ -166,6 +166,15 @@ final class CiviSyncTest extends TestCase {
 		$this->assertSame( array( 'org.amalfination.webhook' ), array_values( array_diff( scandir( $ext ), array( '.', '..' ) ) ) );
 	}
 
+	public function test_interrupted_swap_restores_the_saved_copy_instead_of_deleting_it(): void {
+		list( $bundled, $ext ) = $this->tree();
+		$live = $ext . '/org.amalfination.webhook';
+		rename( $live, $live . '.amalfi-old' ); // as if a swap died after moving the live copy aside
+		$this->assertNotNull( ( new Civi_Sync( $this->api ) )->replace_extension_files( $this->tmp . '/does-not-exist', $live ) );
+		$this->assertFileExists( $live . '/old.php', 'the saved copy is back in place' );
+		$this->assertDirectoryDoesNotExist( $live . '.amalfi-old' );
+	}
+
 	/* ---- stop sending ---- */
 
 	public function test_stop_sending_sets_enabled_false_and_clears_the_secret_via_apiv4(): void {

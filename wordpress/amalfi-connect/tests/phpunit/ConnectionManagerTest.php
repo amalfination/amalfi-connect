@@ -174,12 +174,14 @@ final class ConnectionManagerTest extends TestCase {
 		$this->assertStringContainsString( 'CiviCRM is not set up for this campaign in Amalfi', $r->message );
 	}
 
-	public function test_pending_disconnect_never_asks_and_says_sync_was_left_running(): void {
+	public function test_pending_disconnect_never_asks_and_says_amalfi_kept_its_secret(): void {
 		$m = $this->connected( 'pending' );
 		$this->http->reply( 200, array( 'status' => 'revoked', 'sync_stopped' => false, 'sync_stop_error' => null ) );
 		$r = $m->disconnect( true );
 		$this->assertSame( '{"stop_sync":false}', $this->http->sent[0]['body'] );
-		$this->assertStringContainsString( 'left running', $r->message );
+		// The plugin switches the extension off locally afterwards, so this must not claim sync is running.
+		$this->assertStringNotContainsString( 'left running', $r->message );
+		$this->assertStringContainsString( 'kept its webhook secret', $r->message );
 		$this->assertStringContainsString( 'confirmed', $r->message );
 	}
 
@@ -229,11 +231,12 @@ final class ConnectionManagerTest extends TestCase {
 		$this->assertStringNotContainsString( 'Sync stopped', $r->message );
 	}
 
-	public function test_unreachable_amalfi_with_stop_requested_says_sync_not_stopped(): void {
+	public function test_unreachable_amalfi_with_stop_requested_says_the_secret_was_not_replaced(): void {
 		$m = $this->connected();
 		$this->http->reply( 0 );
 		$r = $m->disconnect( true );
-		$this->assertStringContainsString( 'NOT stopped', $r->message );
+		// Amalfi's side is what failed; the plugin still switches the extension off locally afterwards.
+		$this->assertStringContainsString( 'did NOT replace the webhook secret', $r->message );
 	}
 
 	public function test_disconnect_when_already_revoked_in_amalfi(): void {
