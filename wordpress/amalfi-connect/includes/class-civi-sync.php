@@ -16,9 +16,14 @@ final class Civi_Sync {
 	const EXT_KEY = 'org.amalfination.webhook';
 
 	private Civi_ApiInterface $api;
+	private ?string $bundled_override;
+	private ?string $extensions_override;
 
-	public function __construct( ?Civi_ApiInterface $api = null ) {
-		$this->api = $api ?? new Wp_Civi_Api();
+	/** The two directory overrides exist for tests; production reads them from the plugin and CiviCRM. */
+	public function __construct( ?Civi_ApiInterface $api = null, ?string $bundled_dir = null, ?string $extensions_dir = null ) {
+		$this->api                 = $api ?? new Wp_Civi_Api();
+		$this->bundled_override    = $bundled_dir;
+		$this->extensions_override = $extensions_dir;
 	}
 
 	/** Is CiviCRM present and loadable in this WordPress? */
@@ -50,6 +55,12 @@ final class Civi_Sync {
 	}
 
 	private function find_status(): ?string {
+		$row = $this->find_row();
+		return null === $row ? null : (string) ( $row['status'] ?? 'unknown' );
+	}
+
+	/** @return array<string,mixed>|null The Extension.get row for our extension, if CiviCRM knows it. */
+	private function find_row(): ?array {
 		$rows = $this->api->v4(
 			'Extension',
 			'get',
@@ -58,13 +69,29 @@ final class Civi_Sync {
 			)
 		);
 		foreach ( $rows as $row ) {
-			return (string) ( $row['status'] ?? 'unknown' );
+			return $row;
 		}
 		return null;
 	}
 
+	/** The version in the plugin's bundled copy (its info.xml), or '' if there is no readable copy. */
+	public function bundled_version(): string {
+		$file = $this->bundled_dir() . '/info.xml';
+		if ( ! is_readable( $file ) ) {
+			return '';
+		}
+		$prev = libxml_use_internal_errors( true );
+		$xml  = simplexml_load_string( (string) file_get_contents( $file ) );
+		libxml_clear_errors();
+		libxml_use_internal_errors( $prev );
+		return ( false !== $xml && isset( $xml->version ) ) ? trim( (string) $xml->version ) : '';
+	}
+
 	/** Folder CiviCRM scans for extensions, or '' if it is not set or not writable. */
 	public function extensions_dir(): string {
+		if ( null !== $this->extensions_override ) {
+			return rtrim( $this->extensions_override, '/\\' );
+		}
 		try {
 			$dir = (string) \CRM_Core_Config::singleton()->extensionsDir;
 		} catch ( \Throwable $e ) {
@@ -75,6 +102,9 @@ final class Civi_Sync {
 
 	/** Where this plugin carries a copy of the extension (filled by bin/bundle-extension.sh). */
 	public function bundled_dir(): string {
+		if ( null !== $this->bundled_override ) {
+			return rtrim( $this->bundled_override, '/\\' );
+		}
 		return AMALFI_CONNECT_DIR . 'bundled/' . self::EXT_KEY;
 	}
 
@@ -92,10 +122,7 @@ final class Civi_Sync {
 		}
 		$status = $this->extension_status();
 		if ( 'installed' === $status ) {
-			return array(
-				'ok'      => true,
-				'message' => 'The Amalfi webhook extension is already installed.',
-			);
+			return $this->upgrade_if_newer();
 		}
 		if ( 'missing' === $status ) {
 			$copied = $this->copy_bundled();
@@ -121,6 +148,120 @@ final class Civi_Sync {
 			'ok'      => $ok,
 			'message' => $ok ? 'Extension installed.' : 'CiviCRM accepted the install but the extension does not show as installed. Check CiviCRM > Administer > System Settings > Extensions.',
 		);
+	}
+
+	/**
+	 * The extension is installed: if the bundled copy is a newer version, replace the files and run
+	 * CiviCRM's upgrade. Same or older (or no bundled copy to compare) leaves it alone.
+	 *
+	 * @return array{ok:bool,message:string}
+	 */
+	private function upgrade_if_newer(): array {
+		$installed = '';
+		try {
+			$row       = $this->find_row();
+			$installed = (string) ( $row['version'] ?? '' );
+		} catch ( \Throwable $e ) {
+			unset( $e );
+		}
+		$bundled = $this->bundled_version();
+		if ( '' === $bundled || '' === $installed || version_compare( $bundled, $installed, '<=' ) ) {
+			return array(
+				'ok'      => true,
+				'message' => 'The Amalfi webhook extension is already installed' . ( '' !== $installed ? ' (version ' . $installed . ').' : '.' ),
+			);
+		}
+		$dst = $this->extensions_dir();
+		if ( '' === $dst ) {
+			return array(
+				'ok'      => false,
+				'message' => 'A newer version of the extension (' . $bundled . ') is bundled, but the CiviCRM extensions directory is not set or not writable. Copy the folder org.amalfination.webhook there by hand, then in CiviCRM click Refresh and Upgrade.',
+			);
+		}
+		$swap = $this->replace_extension_files( $this->bundled_dir(), $dst . '/' . self::EXT_KEY );
+		if ( null !== $swap ) {
+			return array(
+				'ok'      => false,
+				'message' => 'Upgrading the extension failed (' . $swap . '); the installed copy was left as it was.',
+			);
+		}
+		try {
+			$this->api->v3( 'Extension', 'refresh', array( 'local' => true, 'remote' => false ) );
+			$this->api->v3( 'Extension', 'upgrade', array() );
+		} catch ( \Throwable $e ) {
+			return array(
+				'ok'      => false,
+				'message' => 'The new files (version ' . $bundled . ') are in place but CiviCRM would not finish the upgrade. In CiviCRM open Administer > System Settings > Extensions, click Refresh, then Upgrade.',
+			);
+		}
+		return array(
+			'ok'      => true,
+			'message' => 'Extension upgraded from ' . $installed . ' to ' . $bundled . '.',
+		);
+	}
+
+	/**
+	 * Replace a live extension folder without ever leaving it half-written: copy the new files to a
+	 * sibling folder, rename the live one aside, rename the new one into place, and put the old one
+	 * back if that last rename fails. A request that reads the extension mid-swap sees either the
+	 * whole old copy or the whole new one (the two renames are one instant apart).
+	 *
+	 * @return string|null null on success, else a short reason (the live folder is untouched).
+	 */
+	public function replace_extension_files( string $src, string $live ): ?string {
+		$new = $live . '.amalfi-new';
+		$old = $live . '.amalfi-old';
+		foreach ( array( $new, $old ) as $leftover ) {
+			if ( file_exists( $leftover ) && ! self::remove_tree( $leftover ) ) {
+				return 'could not clear a leftover folder';
+			}
+		}
+		if ( ! self::copy_tree( $src, $new ) ) {
+			self::remove_tree( $new );
+			return 'could not copy the new files';
+		}
+		if ( is_dir( $live ) && ! @rename( $live, $old ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- failure is handled just below.
+			self::remove_tree( $new );
+			return 'could not move the installed copy aside';
+		}
+		if ( ! @rename( $new, $live ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			if ( is_dir( $old ) ) {
+				@rename( $old, $live ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			}
+			self::remove_tree( $new );
+			return 'could not move the new files into place';
+		}
+		self::remove_tree( $old );
+		return null;
+	}
+
+	private static function copy_tree( string $from, string $to ): bool {
+		if ( ! is_dir( $from ) || ( ! is_dir( $to ) && ! mkdir( $to, 0755, true ) ) ) {
+			return false;
+		}
+		foreach ( (array) scandir( $from ) as $name ) {
+			if ( '.' === $name || '..' === $name ) {
+				continue;
+			}
+			$a = $from . '/' . $name;
+			$b = $to . '/' . $name;
+			if ( is_dir( $a ) ? ! self::copy_tree( $a, $b ) : ! copy( $a, $b ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static function remove_tree( string $path ): bool {
+		if ( is_dir( $path ) && ! is_link( $path ) ) {
+			foreach ( (array) scandir( $path ) as $name ) {
+				if ( '.' !== $name && '..' !== $name ) {
+					self::remove_tree( $path . '/' . $name );
+				}
+			}
+			return @rmdir( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
+		return ! file_exists( $path ) || @unlink( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 	}
 
 	/** @return array{ok:bool,message:string} */
@@ -194,6 +335,56 @@ final class Civi_Sync {
 			'ok'      => true,
 			'message' => 'Sync switched on.',
 		);
+	}
+
+	/**
+	 * Switch the extension's sending off and forget the stored secret, through CiviCRM's settings
+	 * API (so it works whether or not the extension's classes are loaded in this request). Used when
+	 * the admin disconnects and chooses to stop sync, and on uninstall. The extension stays installed.
+	 *
+	 * @return array{ok:bool,message:string}
+	 */
+	public function stop_sending(): array {
+		if ( ! $this->available() ) {
+			return array(
+				'ok'      => false,
+				'message' => 'CiviCRM is not active on this site, so the extension could not be switched off here.',
+			);
+		}
+		try {
+			$this->api->v4(
+				'Setting',
+				'set',
+				array(
+					'values' => array(
+						'amalfiwebhook_enabled' => false,
+						'amalfiwebhook_secret'  => '',
+					),
+				)
+			);
+		} catch ( \Throwable $e ) {
+			return array(
+				'ok'      => false,
+				'message' => 'Could not switch the CiviCRM extension off. In CiviCRM open Administer > System Settings > Amalfination Webhook and untick the enable box, or uninstall the extension.',
+			);
+		}
+		return array(
+			'ok'      => true,
+			'message' => 'The CiviCRM extension was switched off and its secret removed.',
+		);
+	}
+
+	/**
+	 * Show a time CiviCRM reports (UTC, "Y-m-d H:i:s") in the site's own time zone, with the zone.
+	 * Anything unparseable is returned as it came.
+	 */
+	public static function local_time( string $utc, \DateTimeZone $zone ): string {
+		try {
+			$t = new \DateTimeImmutable( $utc, new \DateTimeZone( 'UTC' ) );
+		} catch ( \Throwable $e ) {
+			return $utc;
+		}
+		return $t->setTimezone( $zone )->format( 'Y-m-d H:i:s T (P)' );
 	}
 
 	/**

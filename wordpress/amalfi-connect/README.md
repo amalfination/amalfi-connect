@@ -1,6 +1,6 @@
 # Amalfi Connect (WordPress plugin)
 
-Built by cyan. Status: **skeleton, alpha**. Licence: GPL-3.0-or-later.
+Built by cyan. Status: **alpha**. Licence: GPL-3.0-or-later.
 Needs WordPress 6.0+, PHP 8.1+; sync needs CiviCRM 6.x in the same WordPress.
 
 **Phase 1 of the sign-in design** (Amalfination's internal design, sections 4, 8 and 9). Phase 2 (signed sign-in hand-off) is later; menu links are plain links
@@ -66,8 +66,20 @@ Sender** (or from a shell: `cv api3 Extension.refresh` then `cv api3 Extension.i
   needs a small extension change or an Amalfi-side value.
 - Deactivating does not disconnect (only uninstall does), so routine plugin updates cannot drop the connection.
 - Phase 2 (sign-in hand-off, `links/revoke` on user deletion) is not built.
-- Not run on a real WordPress, CiviCRM or against a live Amalfi server yet.
-- The stage CiviCRM testbed is standalone CiviCRM, not WordPress.
+- Sync-stop is best effort on the CiviCRM side: the plugin switches the extension's sending off and
+  clears its stored secret through CiviCRM's settings API, and says so on the status page if that
+  fails. That call was covered by unit tests and not separately re-run against a live CiviCRM after
+  the 2026-12-18 test.
+
+**Tested.** End to end on WordPress 7.2 with CiviCRM 6.21.2 against a live Amalfi server on
+2026-12-18: connect, fingerprint confirmation, sync set-up, contact, phone and tag delivery, and
+disconnect stopping deliveries.
+
+Disconnect (and uninstall): when sync is stopped the plugin also switches the CiviCRM extension's
+sending off and removes its secret, so edits in CiviCRM are no longer queued and refused. The
+extension stays installed. Pressing **Install the CiviCRM extension** on an installed extension
+upgrades it when the plugin carries a newer version (it swaps the folder in one step, then runs
+CiviCRM's refresh and upgrade).
 
 Disconnect: only a confirmed connection can also stop CiviCRM sync (Amalfi replaces the webhook
 secret, so deliveries are refused); a pending one cannot, so the option is not offered and the

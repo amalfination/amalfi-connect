@@ -172,7 +172,7 @@ final class Plugin {
 			$this->row( 'CiviCRM extension', $civi->extension_status() );
 			$h = $civi->health();
 			$this->row( 'Sync queue', null === $h['pending'] ? 'Unknown' : sprintf( '%d waiting, %d failed', $h['pending'], $h['failed'] ) );
-			$this->row( 'Sync job last ran', $h['job_last_run'] ?? 'Unknown or never' );
+			$this->row( 'Sync job last ran', null === $h['job_last_run'] ? 'Unknown or never' : Civi_Sync::local_time( $h['job_last_run'], wp_timezone() ) );
 		}
 		$items = Menu_Builder::items( $status, $this->features() );
 		$this->row( 'Menu links shown', $items ? implode( ', ', wp_list_pluck( $items, 'label' ) ) : 'None (not connected, or no features switched on)' );
@@ -356,6 +356,16 @@ final class Plugin {
 		$stop = ! empty( $_POST['stop_sync'] );
 		$r    = self::manager()->disconnect( $stop );
 		delete_transient( self::TRANSIENT_FEAT );
-		$this->back( self::SLUG, $r->message );
+		$msg  = $r->message;
+		if ( $stop ) {
+			// Best effort, and whatever Amalfi said: stop the extension sending from this side too.
+			try {
+				$off  = ( new Civi_Sync() )->stop_sending();
+				$msg .= ' ' . $off['message'];
+			} catch ( \Throwable $e ) {
+				$msg .= ' Could not switch the CiviCRM extension off: do it in CiviCRM (Administer > System Settings > Amalfination Webhook).';
+			}
+		}
+		$this->back( self::SLUG, $msg );
 	}
 }
