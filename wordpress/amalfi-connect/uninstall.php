@@ -1,7 +1,7 @@
 <?php
 /**
- * Disconnects from Amalfi (best effort) and removes everything the plugin stored.
- * Built by cyan.
+ * Disconnects from Amalfi (best effort) and removes everything the plugin stored. On a multisite
+ * network it does this for every site. Built by cyan.
  *
  * @package AmalfiConnect
  */
@@ -13,23 +13,36 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 define( 'AMALFI_CONNECT_DIR', plugin_dir_path( __FILE__ ) );
 require_once AMALFI_CONNECT_DIR . 'includes/autoload.php';
 
-try {
-	// Tells Amalfi to revoke this site (design 9.6). Local state is cleared even if Amalfi is unreachable.
-	\AmalfiConnect\Plugin::manager()->disconnect( false );
-} catch ( \Throwable $e ) {
-	unset( $e );
-}
+$amalfi_uninstaller = new \AmalfiConnect\Uninstaller(
+	new \AmalfiConnect\Wp_Site_Operations(),
+	static function (): array {
+		// Page through the network so a large one is not read in one go.
+		$ids    = array();
+		$offset = 0;
+		do {
+			$page = get_sites(
+				array(
+					'fields' => 'ids',
+					'number' => 100,
+					'offset' => $offset,
+				)
+			);
+			$ids  = array_merge( $ids, $page );
+			$offset += 100;
+		} while ( count( $page ) === 100 );
+		return $ids;
+	},
+	'switch_to_blog',
+	'restore_current_blog'
+);
 
-try {
-	// Switch the CiviCRM extension's sending off and drop its secret, so it does not keep queueing
-	// and failing against a connection that no longer exists. Best effort; the extension stays installed.
-	( new \AmalfiConnect\Civi_Sync() )->stop_sending();
-} catch ( \Throwable $e ) {
-	unset( $e );
+if ( is_multisite() ) {
+	// Every site: disconnect from Amalfi, switch sending off, delete that site's options. A failing
+	// site does not stop the rest. (On a network sharing one CiviCRM the sending setting is one and
+	// the same, so switching it off per site is harmless.)
+	$amalfi_uninstaller->clean_network();
+} else {
+	$amalfi_uninstaller->clean_current_site();
 }
-
-delete_option( 'amalfi_connect_settings' );
-delete_option( 'amalfi_connect_state' );
-delete_transient( 'amalfi_connect_features' );
 // The CiviCRM extension stays installed (sending is switched off above). Uninstall it in CiviCRM
 // (Administer > System Settings > Extensions) if wanted.

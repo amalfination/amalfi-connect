@@ -186,6 +186,11 @@ has no APIv4 support cannot back-fill VolunteerProject or VolunteerNeed (back-fi
 changes are still sent as they happen. A back-fill only queues;
 the job sends. Running it twice sends each record once. It refuses an entity that is switched off.
 
+One CiviCRM, one campaign: the extension has a single target URL and secret and queues every
+contact, so two campaigns cannot share one CiviCRM. The WordPress plugin refuses to repoint a
+CiviCRM that already sends to a different campaign; clear the target here first if that other
+campaign is gone.
+
 ## 6. Uninstall cleanly
 
 1. Untick **Send changes to the webhook** and save, so nothing new is queued.
