@@ -128,6 +128,19 @@ final class CiviSyncTest extends TestCase {
 		$this->assertSame( array( 'org.amalfination.webhook' ), array_values( array_diff( scandir( $ext ), array( '.', '..' ) ) ), 'no temp folders left behind' );
 	}
 
+	public function test_failed_upgrade_message_tells_the_truth_about_the_live_copy(): void {
+		list( $bundled, $ext ) = $this->tree();
+		$live = $ext . '/org.amalfination.webhook';
+		$this->assertStringContainsString( 'left as it was', Civi_Sync::failed_upgrade_message( 'x', $live ) );
+		rename( $live, $live . '.amalfi-old' ); // the restore failed: only the saved copy is left
+		$m = Civi_Sync::failed_upgrade_message( 'x', $live );
+		$this->assertStringContainsString( 'NOT in place', $m );
+		$this->assertStringContainsString( 'org.amalfination.webhook.amalfi-old', $m );
+		$this->assertStringNotContainsString( 'left as it was', $m );
+		rename( $live . '.amalfi-old', $this->tmp . '/gone' ); // no copy anywhere
+		$this->assertStringContainsString( 'by hand', Civi_Sync::failed_upgrade_message( 'x', $live ) );
+	}
+
 	public function test_same_version_is_left_alone(): void {
 		list( $bundled, $ext ) = $this->tree();
 		$this->bundle( $bundled, '1.0.0' );

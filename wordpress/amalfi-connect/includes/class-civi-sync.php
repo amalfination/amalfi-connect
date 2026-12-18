@@ -178,11 +178,12 @@ final class Civi_Sync {
 				'message' => 'A newer version of the extension (' . $bundled . ') is bundled, but the CiviCRM extensions directory is not set or not writable. Copy the folder org.amalfination.webhook there by hand, then in CiviCRM click Refresh and Upgrade.',
 			);
 		}
-		$swap = $this->replace_extension_files( $this->bundled_dir(), $dst . '/' . self::EXT_KEY );
+		$live = $dst . '/' . self::EXT_KEY;
+		$swap = $this->replace_extension_files( $this->bundled_dir(), $live );
 		if ( null !== $swap ) {
 			return array(
 				'ok'      => false,
-				'message' => 'Upgrading the extension failed (' . $swap . '); the installed copy was left as it was.',
+				'message' => self::failed_upgrade_message( $swap, $live ),
 			);
 		}
 		try {
@@ -198,6 +199,20 @@ final class Civi_Sync {
 			'ok'      => true,
 			'message' => 'Extension upgraded from ' . $installed . ' to ' . $bundled . '.',
 		);
+	}
+
+	/**
+	 * What to tell the admin after a failed swap. It describes what is actually on disk, not what
+	 * should be, because putting the old copy back can itself fail.
+	 */
+	public static function failed_upgrade_message( string $reason, string $live ): string {
+		if ( is_dir( $live ) ) {
+			return 'Upgrading the extension failed (' . $reason . '); the installed copy was left as it was.';
+		}
+		return 'Upgrading the extension failed (' . $reason . ') and the installed copy is NOT in place: CiviCRM cannot use the extension until it is. '
+			. ( is_dir( $live . '.amalfi-old' )
+				? 'It is saved as ' . self::EXT_KEY . '.amalfi-old in the CiviCRM extensions folder. Press Install again to put it back, or rename that folder to ' . self::EXT_KEY . ' by hand.'
+				: 'Copy the folder ' . self::EXT_KEY . ' into the CiviCRM extensions folder by hand, then in CiviCRM click Refresh.' );
 	}
 
 	/**
@@ -230,11 +245,9 @@ final class Civi_Sync {
 			return 'could not move the installed copy aside';
 		}
 		if ( ! @rename( $new, $live ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-			if ( is_dir( $old ) ) {
-				@rename( $old, $live ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-			}
+			$restored = ! is_dir( $old ) || @rename( $old, $live ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 			self::remove_tree( $new );
-			return 'could not move the new files into place';
+			return $restored ? 'could not move the new files into place' : 'could not move the new files into place, nor put the installed copy back';
 		}
 		self::remove_tree( $old );
 		return null;
