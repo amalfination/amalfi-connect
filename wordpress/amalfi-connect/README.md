@@ -59,6 +59,20 @@ Sender** (or from a shell: `cv api3 Extension.refresh` then `cv api3 Extension.i
   straight to CiviCRM, which stores it (encrypted when the site has CiviCRM credential keys).
 - Nothing is sent to anyone else. No analytics.
 
+## Multiple campaigns
+
+- **One WordPress site per campaign** is supported. Each site keeps its own connection.
+- **A WordPress multisite network** where every site has its own CiviCRM is supported. Deleting the
+  plugin from the network admin disconnects every site that is connected (best effort, one site's
+  failure does not stop the others), switches each site's CiviCRM extension off and deletes each
+  site's plugin options.
+- **Several campaigns sharing one CiviCRM is NOT supported.** The CiviCRM extension has a single
+  target and secret and queues every contact, so a second campaign would either receive the first
+  campaign's contacts or silently take its sync away. Set up sync therefore refuses, naming the
+  campaign and host the CiviCRM already sends to. If that other campaign is truly gone, a CiviCRM
+  administrator clears the target in CiviCRM (Administer > System Settings > Amalfination Webhook)
+  and you press Set up sync again. Re-running Set up sync for the same campaign always works.
+
 ## Known gaps
 
 - "Last delivery" time: the extension deletes a row once sent and keeps no last-success time, so the

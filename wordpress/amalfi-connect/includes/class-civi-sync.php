@@ -326,6 +326,17 @@ final class Civi_Sync {
 	 * @return array{ok:bool,message:string}
 	 */
 	public function configure( string $webhook_url, string $secret ): array {
+		// First of all, and before anything is written: never take over a CiviCRM that already sends
+		// to another Amalfi campaign (the extension has ONE target and queues every contact).
+		if ( $this->available() ) {
+			$refusal = $this->refusal_for( $webhook_url );
+			if ( null !== $refusal ) {
+				return array(
+					'ok'      => false,
+					'message' => $refusal,
+				);
+			}
+		}
 		if ( ! class_exists( '\Civi\AmalfiWebhook\Settings' ) ) {
 			return array(
 				'ok'      => false,
@@ -353,6 +364,96 @@ final class Civi_Sync {
 			'ok'      => true,
 			'message' => 'Sync switched on.',
 		);
+	}
+
+	/**
+	 * The extension's current target as stored in CiviCRM, read through the settings API.
+	 *
+	 * @return array{url:string,enabled:bool} Throws if CiviCRM cannot be read.
+	 */
+	public function current_target(): array {
+		$rows = $this->api->v4(
+			'Setting',
+			'get',
+			array(
+				'select'           => array( 'amalfiwebhook_url', 'amalfiwebhook_enabled' ),
+				'checkPermissions' => false,
+			)
+		);
+		$out  = array(
+			'url'     => '',
+			'enabled' => false,
+		);
+		foreach ( $rows as $row ) {
+			if ( 'amalfiwebhook_url' === ( $row['name'] ?? '' ) ) {
+				$out['url'] = trim( (string) ( $row['value'] ?? '' ) );
+			} elseif ( 'amalfiwebhook_enabled' === ( $row['name'] ?? '' ) ) {
+				$out['enabled'] = ! empty( $row['value'] );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Split a webhook address into host (with any port, lower case) and campaign id (last path
+	 * segment after /civicrm/cib/). Null when it does not have that shape.
+	 *
+	 * @return array{host:string,id:string}|null
+	 */
+	public static function parse_target( string $url ): ?array {
+		$parts = parse_url( trim( $url ) );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) || empty( $parts['path'] ) ) {
+			return null;
+		}
+		if ( 1 !== preg_match( '#/civicrm/cib/([^/]+)/?$#', (string) $parts['path'], $m ) ) {
+			return null;
+		}
+		$host = strtolower( (string) $parts['host'] ) . ( isset( $parts['port'] ) ? ':' . $parts['port'] : '' );
+		return array(
+			'host' => $host,
+			'id'   => strtolower( $m[1] ),
+		);
+	}
+
+	/** One line for the status page: where this CiviCRM sends now, or null when nothing is set or it cannot be read. */
+	public function describe_target(): ?string {
+		try {
+			$t = $this->current_target();
+		} catch ( \Throwable $e ) {
+			return null;
+		}
+		if ( '' === $t['url'] ) {
+			return null;
+		}
+		$p = self::parse_target( $t['url'] );
+		return ( null === $p ? 'an address that is not an Amalfi campaign webhook' : 'campaign ' . $p['id'] . ' at ' . $p['host'] ) . ( $t['enabled'] ? '' : ' (switched off)' );
+	}
+
+	/**
+	 * Why this CiviCRM may not be pointed at $webhook_url, or null if it may. A target that is
+	 * already set (enabled or not) and is a different Amalfi host or campaign, cannot be read, or
+	 * cannot be understood, blocks the change: fail safe. The same host and campaign, or nothing
+	 * set, is fine. Never includes the secret.
+	 */
+	public function refusal_for( string $webhook_url ): ?string {
+		$fix = 'Sharing one CiviCRM between campaigns is not supported: the extension has a single target and queues every contact. A CiviCRM administrator must clear the target in CiviCRM (Administer > System Settings > Amalfination Webhook) first, and only if that other campaign is truly gone.';
+		try {
+			$cur = $this->current_target();
+		} catch ( \Throwable $e ) {
+			return 'Could not read which Amalfi campaign this CiviCRM already sends to, so sync was not set up. ' . $fix;
+		}
+		if ( '' === $cur['url'] ) {
+			return null;
+		}
+		$have = self::parse_target( $cur['url'] );
+		$want = self::parse_target( $webhook_url );
+		if ( null === $have ) {
+			return 'This CiviCRM already has a webhook target that is not an Amalfi campaign address, so sync was not set up. ' . $fix;
+		}
+		if ( null !== $want && $have === $want ) {
+			return null;
+		}
+		return 'This CiviCRM already sends to another Amalfi campaign (' . $have['id'] . ' at ' . $have['host'] . '), so sync was not set up. ' . $fix;
 	}
 
 	/**

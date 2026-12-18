@@ -49,6 +49,9 @@ final class Fake_Civi_Api implements \AmalfiConnect\Civi_ApiInterface {
 	public array $get_answers = array();
 	public array $throw = array(); // "v3 Extension.refresh" => true
 	public bool $v4_get_throws = false;
+	/** What Setting.get returns: name => value. */
+	public array $settings = array();
+	public bool $setting_get_throws = false;
 
 	public ?int $job_epoch = null;
 	public bool $job_epoch_throws = false;
@@ -76,6 +79,16 @@ final class Fake_Civi_Api implements \AmalfiConnect\Civi_ApiInterface {
 		}
 		if ( $this->v4_get_throws ) {
 			throw new \RuntimeException( 'boom' );
+		}
+		if ( 'Setting' === $entity && 'get' === $action ) {
+			if ( $this->setting_get_throws ) {
+				throw new \RuntimeException( 'boom' );
+			}
+			$rows = array();
+			foreach ( $this->settings as $name => $value ) {
+				$rows[] = array( 'name' => $name, 'value' => $value );
+			}
+			return $rows;
 		}
 		if ( 'Extension' === $entity && 'get' === $action ) {
 			$a = count( $this->get_answers ) > 1 ? array_shift( $this->get_answers ) : ( $this->get_answers[0] ?? array() );

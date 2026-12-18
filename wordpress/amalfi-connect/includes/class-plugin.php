@@ -170,6 +170,10 @@ final class Plugin {
 			$this->row( 'CiviCRM', 'Not found on this site. Sync needs CiviCRM in the same WordPress.' );
 		} else {
 			$this->row( 'CiviCRM extension', $civi->extension_status() );
+			$target = $civi->describe_target();
+			if ( null !== $target ) {
+				$this->row( 'CiviCRM sends to', $target );
+			}
 			$h = $civi->health();
 			$this->row( 'Sync queue', null === $h['pending'] ? 'Unknown' : sprintf( '%d waiting, %d failed', $h['pending'], $h['failed'] ) );
 			$this->row( 'Sync job last ran', $this->job_time( $h ) );
