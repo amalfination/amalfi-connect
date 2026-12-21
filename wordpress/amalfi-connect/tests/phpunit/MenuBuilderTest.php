@@ -1,6 +1,5 @@
 <?php
 use AmalfiConnect\Menu_Builder;
-use AmalfiConnect\Stub_Handoff;
 use PHPUnit\Framework\TestCase;
 
 final class MenuBuilderTest extends TestCase {
@@ -41,6 +40,6 @@ final class MenuBuilderTest extends TestCase {
 
 	public function test_open_url_is_the_phase_1_link_and_escapes(): void {
 		$this->assertSame( 'https://amalfination.com/wp/open?c=wpc_abc&page=maps', Menu_Builder::open_url( 'https://amalfination.com/', 'wpc_abc', 'maps' ) );
-		$this->assertSame( 'https://x.test/wp/open?c=a%26b&page=m', ( new Stub_Handoff() )->url_for( 'https://x.test', 'a&b', 'm' ) );
+		$this->assertSame( 'https://x.test/wp/open?c=a%26b&page=m', Menu_Builder::open_url( 'https://x.test', 'a&b', 'm' ) );
 	}
 }

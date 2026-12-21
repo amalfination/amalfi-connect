@@ -13,6 +13,8 @@ final class Jws {
 
 	const TYP_POP    = 'amalfi-pop+jwt';
 	const TYP_CLIENT = 'amalfi-client+jwt';
+	/** Phase 2: the browser hand-off, minted when a signed-in user clicks (Handoff_Assertion). */
+	const TYP_HANDOFF = 'amalfi-handoff+jwt';
 
 	public static function b64url( string $raw ): string {
 		return rtrim( strtr( base64_encode( $raw ), '+/', '-_' ), '=' );

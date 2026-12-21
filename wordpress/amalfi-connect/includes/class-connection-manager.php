@@ -133,7 +133,68 @@ final class Connection_Manager {
 			}
 			$this->store->save( $s );
 		}
-		return new Connection_Result( true, 'Status: ' . $status . '.', array( 'handoff_enabled' => ! empty( $r['json']['handoff_enabled'] ) ) );
+		$server_time = $r['json']['server_time'] ?? null;
+		return new Connection_Result(
+			true,
+			'Status: ' . $status . '.',
+			array(
+				// Only a literal true switches the hand-off on; anything else keeps the Phase 1 link.
+				'handoff_enabled' => true === ( $r['json']['handoff_enabled'] ?? null ),
+				// Amalfi's clock (epoch seconds) and how far this site's clock is from it, when Amalfi says.
+				'server_time'     => is_int( $server_time ) ? $server_time : null,
+				'clock_skew'      => is_int( $server_time ) ? $server_time - ( $this->clock )() : null,
+			)
+		);
+	}
+
+	/**
+	 * Phase 2: the hand-off for ONE click, as the form the browser must post: data['action'] (the
+	 * Amalfi URL) and data['assertion'] (the signed token). Call this only from the click handler,
+	 * after its checks; never while drawing a page. The key is opened only to sign and wiped.
+	 */
+	public function handoff_form( int $wp_user_id, string $wp_login, string $page, string $wp_site ): Connection_Result {
+		$s = $this->state();
+		if ( 'active' !== ( $s['status'] ?? '' ) || empty( $s['connection_id'] ) || empty( $s['kid'] ) || empty( $s['base_url'] ) ) {
+			return new Connection_Result( false, 'This site is not connected to Amalfi.' );
+		}
+		if ( null === $this->enc_key || empty( $s['sealed_key'] ) ) {
+			return new Connection_Result( false, 'This site has no usable key.' );
+		}
+		$secret = Key_Store::open( (string) $s['sealed_key'], $this->enc_key );
+		if ( null === $secret ) {
+			return new Connection_Result( false, 'The stored key cannot be read (the site salts or AMALFI_KEY changed). An administrator must disconnect and connect again.' );
+		}
+		try {
+			$token = Handoff_Assertion::token( (string) $s['kid'], $secret, (string) $s['connection_id'], (string) $s['base_url'], $wp_user_id, $page, $wp_site, $wp_login, ( $this->clock )(), ( $this->jti )() );
+		} catch ( \InvalidArgumentException $e ) {
+			return new Connection_Result( false, 'That link is not valid.' );
+		} finally {
+			sodium_memzero( $secret );
+		}
+		return new Connection_Result(
+			true,
+			'ok',
+			array(
+				'action'    => Handoff_Assertion::audience( (string) $s['base_url'] ),
+				'assertion' => $token,
+			)
+		);
+	}
+
+	/**
+	 * Phase 2: tell Amalfi that this WordPress user must no longer be handed off from this site
+	 * (deleted, removed from the site, or no longer holding amalfi_handoff). Idempotent on Amalfi's
+	 * side. data['error'] is Amalfi's error code ('' when it could not be reached).
+	 */
+	public function revoke_link( int $wp_user_id ): Connection_Result {
+		if ( $wp_user_id < 1 ) {
+			return new Connection_Result( false, 'No such user.', array( 'error' => 'invalid_request' ) );
+		}
+		$r = $this->call( 'POST', '/links/revoke', $this->json( array( 'wordpress_user_id' => (string) $wp_user_id ) ) );
+		if ( ! $r['ok'] ) {
+			return new Connection_Result( false, $r['message'], array( 'error' => $r['error'] ) );
+		}
+		return new Connection_Result( true, 'Link revoked.', array( 'revoked' => (int) ( $r['json']['revoked'] ?? 0 ) ) );
 	}
 
 	/** @return Connection_Result data['features'] is a list of {key,label,page}. */

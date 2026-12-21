@@ -2,7 +2,10 @@
 /**
  * Wires the plugin into WordPress: options, admin menu, settings and status pages, actions.
  *
- * Every page and action requires `manage_options` and every form carries a nonce.
+ * Every page and action requires `manage_options` and every form carries a nonce, except the
+ * Phase 2 hand-off: its links are for holders of `amalfi_handoff` (roles the site administrator
+ * picks; none by default), and its click handler checks the person, a nonce, the capability and,
+ * on multisite, membership of the site (Handoff_Handler).
  *
  * @package AmalfiConnect
  */
@@ -18,8 +21,17 @@ final class Plugin {
 	const CAP             = 'manage_options';
 	const SLUG            = 'amalfi-connect';
 	const NONCE           = 'amalfi_connect_action';
+	/** Phase 2: Amalfi's /connection answer (hand-off switch, clock), cached 5 minutes. */
+	const TRANSIENT_HANDOFF = 'amalfi_connect_handoff';
+	/** Phase 2: the roles the administrator chose for amalfi_handoff (re-applied on activation). */
+	const OPTION_HANDOFF_ROLES = 'amalfi_connect_handoff_roles';
+	const CRON_REVOKE          = 'amalfi_connect_retry_revocations';
+	/** Revocations sent at the end of the request that queued them; cron sends the rest. */
+	const REVOKE_AT_SHUTDOWN = 5;
 
 	private static ?Plugin $instance = null;
+	/** @var array<int,bool> sites whose revocation queue grew in this request */
+	private array $revocation_sites = array();
 
 	public static function instance(): Plugin {
 		if ( null === self::$instance ) {
@@ -33,6 +45,18 @@ final class Plugin {
 		if ( false === get_option( self::OPTION_SETTINGS, false ) ) {
 			add_option( self::OPTION_SETTINGS, array( 'base_url' => Settings_Validator::DEFAULT_BASE_URL ), '', false );
 		}
+		// amalfi_handoff goes only to the roles an administrator chose (none until they do).
+		$chosen = get_option( self::OPTION_HANDOFF_ROLES, array() );
+		if ( is_array( $chosen ) && $chosen ) {
+			self::apply_handoff_roles( $chosen );
+		}
+		if ( ! wp_next_scheduled( self::CRON_REVOKE ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', self::CRON_REVOKE );
+		}
+	}
+
+	public static function deactivate(): void {
+		wp_clear_scheduled_hook( self::CRON_REVOKE );
 	}
 
 	public function boot(): void {
@@ -41,6 +65,30 @@ final class Plugin {
 			add_action( 'admin_post_amalfi_connect_' . $a, array( $this, 'handle_' . $a ) );
 		}
 		add_action( 'admin_notices', array( $this, 'key_warnings' ) );
+
+		// Phase 2: the click handler (signed-out people get a "sign in first" page from it too).
+		add_action( 'admin_post_' . Handoff_Handler::ACTION, array( $this, 'handle_handoff' ) );
+		add_action( 'admin_post_nopriv_' . Handoff_Handler::ACTION, array( $this, 'handle_handoff' ) );
+		add_action( 'admin_post_amalfi_connect_roles', array( $this, 'handle_roles' ) );
+		add_action( 'admin_post_amalfi_connect_revoke_retry', array( $this, 'handle_revoke_retry' ) );
+		add_action( 'admin_bar_menu', array( $this, 'admin_bar' ), 80 );
+		add_shortcode( 'amalfi_link', array( $this, 'shortcode' ) );
+
+		// Phase 2: revoke a person's Amalfination link when they stop being someone who may be handed off.
+		$hooks = new Revocation_Hooks( new Wp_Revocation_Environment( $this ) );
+		foreach ( Revocation_Hooks::HOOKS as $hook => $spec ) {
+			add_action( $hook, array( $hooks, $spec[0] ), $spec[1], $spec[2] );
+		}
+		add_action( 'shutdown', array( $this, 'flush_revocations_at_shutdown' ) );
+		add_action( self::CRON_REVOKE, array( $this, 'cron_revocations' ) );
+		add_action(
+			'admin_init',
+			static function () {
+				if ( ! wp_next_scheduled( self::CRON_REVOKE ) ) {
+					wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', self::CRON_REVOKE );
+				}
+			}
+		);
 	}
 
 	/* ---- collaborators ---- */
@@ -58,11 +106,6 @@ final class Plugin {
 		return new Connection_Manager( new Wp_Transport(), new Option_State_Store(), self::enc_key() );
 	}
 
-	public function make_handoff(): HandoffInterface {
-		/** Phase 2 (design 9.5) swaps this for the signed hand-off. */
-		return apply_filters( 'amalfi_connect_handoff', new Stub_Handoff() );
-	}
-
 	/** @return array{base_url:string} */
 	public function settings(): array {
 		$s = get_option( self::OPTION_SETTINGS, array() );
@@ -70,7 +113,7 @@ final class Plugin {
 	}
 
 	/** @return array<int, array{key:string,label:string,page:string}> */
-	private function features(): array {
+	public function features(): array {
 		$m = self::manager();
 		if ( 'active' !== $m->status() ) {
 			return array();
@@ -85,12 +128,88 @@ final class Plugin {
 		return $features;
 	}
 
+	/** @return array<int, array{key:string,label:string,page:string}> the Amalfi pages this site links to now. */
+	public function menu_items(): array {
+		return Menu_Builder::items( self::manager()->status(), $this->features() );
+	}
+
+	/**
+	 * Phase 2: Amalfi's /connection answer, cached 5 minutes (1 after a failure). `enabled` is true
+	 * only when Amalfi said so; on any failure the Phase 1 link is used.
+	 *
+	 * @return array{enabled:bool,known:bool,server_time:?int,clock_skew:?int}
+	 */
+	public function handoff_info(): array {
+		$none = array(
+			'enabled'     => false,
+			'known'       => false,
+			'server_time' => null,
+			'clock_skew'  => null,
+		);
+		$m = self::manager();
+		if ( 'active' !== $m->status() ) {
+			return $none;
+		}
+		$cached = get_transient( self::TRANSIENT_HANDOFF );
+		if ( is_array( $cached ) && isset( $cached['enabled'], $cached['known'] ) ) {
+			return array_merge( $none, $cached );
+		}
+		$r    = $m->refresh();
+		$info = $r->ok ? array(
+			'enabled'     => true === ( $r->data['handoff_enabled'] ?? null ),
+			'known'       => true,
+			'server_time' => $r->data['server_time'] ?? null,
+			'clock_skew'  => $r->data['clock_skew'] ?? null,
+		) : $none;
+		set_transient( self::TRANSIENT_HANDOFF, $info, ( $r->ok ? 5 : 1 ) * MINUTE_IN_SECONDS );
+		return $info;
+	}
+
+	/**
+	 * Links for the current person: through the click handler for holders of amalfi_handoff, the
+	 * Phase 1 link otherwise. No token is made here (Handoff_Links cannot sign).
+	 *
+	 * @return array<int, array{label:string,page:string,href:string,handoff:bool}>
+	 */
+	public function links_for_current_user( string $admin_post_url ): array {
+		$s = self::manager()->state();
+		if ( empty( $s['connection_id'] ) || empty( $s['base_url'] ) ) {
+			return array();
+		}
+		return Handoff_Links::links(
+			$this->menu_items(),
+			(string) $s['base_url'],
+			(string) $s['connection_id'],
+			$admin_post_url,
+			current_user_can( Handoff_Capability::CAP ),
+			'wp_create_nonce'
+		);
+	}
+
 	/* ---- menu ---- */
 
 	public function register_menu(): void {
-		add_menu_page( 'AmalfiNation', 'AmalfiNation', self::CAP, self::SLUG, array( $this, 'render_status' ), 'dashicons-megaphone', 58 );
-		add_submenu_page( self::SLUG, 'AmalfiNation status', 'Status', self::CAP, self::SLUG, array( $this, 'render_status' ) );
-		add_submenu_page( self::SLUG, 'AmalfiNation settings', 'Settings', self::CAP, self::SLUG . '-settings', array( $this, 'render_settings' ) );
+		$manager = current_user_can( self::CAP );
+		$holder  = current_user_can( Handoff_Capability::CAP );
+		if ( $manager ) {
+			add_menu_page( 'AmalfiNation', 'AmalfiNation', self::CAP, self::SLUG, array( $this, 'render_status' ), 'dashicons-megaphone', 58 );
+			add_submenu_page( self::SLUG, 'AmalfiNation status', 'Status', self::CAP, self::SLUG, array( $this, 'render_status' ) );
+			add_submenu_page( self::SLUG, 'AmalfiNation settings', 'Settings', self::CAP, self::SLUG . '-settings', array( $this, 'render_settings' ) );
+		} elseif ( $holder ) {
+			add_menu_page( 'AmalfiNation', 'AmalfiNation', Handoff_Capability::CAP, self::SLUG . '-links', array( $this, 'render_links' ), 'dashicons-megaphone', 58 );
+		} else {
+			return;
+		}
+		$parent = $manager ? self::SLUG : self::SLUG . '-links';
+
+		if ( $holder ) {
+			// Each item is admin-post.php with the page key and a nonce: the token is made on the click.
+			// (A relative admin-post.php slug is shown by WordPress as a plain link.)
+			foreach ( $this->links_for_current_user( 'admin-post.php' ) as $link ) {
+				add_submenu_page( $parent, $link['label'], $link['label'] . ' ↗', Handoff_Capability::CAP, $link['href'], '' );
+			}
+			return;
+		}
 
 		$m     = self::manager();
 		$items = Menu_Builder::items( $m->status(), $this->features() );
@@ -115,7 +234,8 @@ final class Plugin {
 		if ( empty( $s['connection_id'] ) || empty( $s['base_url'] ) || 1 !== preg_match( Menu_Builder::PAGE_KEY, $page ) ) {
 			wp_die( esc_html__( 'Not connected.', 'amalfi-connect' ), 400 );
 		}
-		$url = $this->make_handoff()->url_for( (string) $s['base_url'], (string) $s['connection_id'], $page );
+		// Phase 1 link (people without amalfi_handoff). Holders go through Handoff_Handler instead.
+		$url = Menu_Builder::open_url( (string) $s['base_url'], (string) $s['connection_id'], $page );
 		// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- external Amalfi host, set by an administrator and validated as https.
 		wp_redirect( esc_url_raw( $url ) );
 		exit;
@@ -180,13 +300,20 @@ final class Plugin {
 		}
 		$items = Menu_Builder::items( $status, $this->features() );
 		$this->row( 'Menu links shown', $items ? implode( ', ', wp_list_pluck( $items, 'label' ) ) : 'None (not connected, or no features switched on)' );
+		$clock_warning = $this->handoff_rows( $status );
 		echo '</tbody></table>';
+		if ( '' !== $clock_warning ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html( $clock_warning ) . '</p></div>';
+		}
 		if ( 'pending' === $status ) {
 			echo '<p>An Amalfi administrator of the campaign must now confirm this website in Amalfi (Settings, WordPress connection) by <strong>typing the six key words above</strong>. Give them the words only if you expect this connection. Then press <strong>Check connection</strong>.</p>';
 		}
 		echo '<p>';
 		if ( in_array( $status, array( 'pending', 'active' ), true ) ) {
 			$this->action_form( 'amalfi_connect_refresh', 'Check connection' );
+		}
+		if ( ( new Revocation_Queue( new Option_Array_Store( Revocation_Queue::OPTION ) ) )->pending() ) {
+			$this->action_form( 'amalfi_connect_revoke_retry', 'Send waiting link revocations now' );
 		}
 		echo '<a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=' . self::SLUG . '-settings' ) ) . '">Settings</a></p></div>';
 	}
@@ -247,6 +374,7 @@ final class Plugin {
 			echo '<p>Waiting for an Amalfi administrator to confirm. Key words to type in Amalfi: <strong>' . esc_html( (string) ( $m->state()['fingerprint'] ?? '' ) ) . '</strong></p>';
 			$this->disconnect_form( false );
 		}
+		$this->handoff_roles_form();
 		echo '</div>';
 	}
 
@@ -267,6 +395,239 @@ final class Plugin {
 		wp_nonce_field( self::NONCE, '_amalfi_nonce' );
 		submit_button( $label, 'secondary', 'submit', false );
 		echo '</form>';
+	}
+
+	/* ---- Phase 2: one-click hand-off ---- */
+
+	/** Status rows for the hand-off. @return string a clock warning to show, or ''. */
+	private function handoff_rows( string $status ): string {
+		$chosen = $this->handoff_roles_now();
+		$this->row( 'Roles allowed one-click sign-in', $chosen ? implode( ', ', $chosen ) : 'None chosen (Settings)' );
+		$warning = '';
+		if ( 'active' === $status ) {
+			$info = $this->handoff_info();
+			if ( ! $info['known'] ) {
+				$this->row( 'One-click sign-in', 'Unknown: Amalfi could not be asked just now. Links use the ordinary Amalfi sign-in.' );
+			} else {
+				$this->row( 'One-click sign-in', $info['enabled'] ? 'On (switched on in Amalfi for this website)' : 'Off in Amalfi. Links use the ordinary Amalfi sign-in. A campaign Admin can switch it on in Amalfi.' );
+			}
+			if ( null !== $info['clock_skew'] ) {
+				$warning = Handoff_Status::clock_warning( (int) $info['clock_skew'] );
+				$this->row( 'Clock', '' === $warning ? 'In step with Amalfi' : sprintf( 'Off by %d seconds', abs( (int) $info['clock_skew'] ) ) );
+			}
+		}
+		$waiting = ( new Revocation_Queue( new Option_Array_Store( Revocation_Queue::OPTION ) ) )->pending();
+		if ( $waiting ) {
+			$errors = array_unique( array_filter( wp_list_pluck( $waiting, 'error' ) ) );
+			$this->row(
+				'Link revocations waiting',
+				sprintf(
+					'%d WordPress user(s) whose Amalfi link could not be revoked yet; retried every hour.%s',
+					count( $waiting ),
+					$errors ? ' Last error: ' . implode( ', ', $errors ) . '.' : ''
+				)
+			);
+		} else {
+			$this->row( 'Link revocations waiting', 'None' );
+		}
+		return $warning;
+	}
+
+	/** @return string[] roles that hold amalfi_handoff now. */
+	private function handoff_roles_now(): array {
+		$out = array();
+		foreach ( wp_roles()->roles as $role => $def ) {
+			if ( ! empty( $def['capabilities'][ Handoff_Capability::CAP ] ) ) {
+				$out[] = (string) $role;
+			}
+		}
+		return $out;
+	}
+
+	/** Give amalfi_handoff to exactly these roles (taking it from the rest fires the revocations). */
+	private static function apply_handoff_roles( array $chosen ): void {
+		$plan = Handoff_Capability::plan( $chosen, wp_roles()->roles );
+		foreach ( $plan['add'] as $role ) {
+			$r = get_role( $role );
+			if ( $r ) {
+				$r->add_cap( Handoff_Capability::CAP );
+			}
+		}
+		foreach ( $plan['remove'] as $role ) {
+			$r = get_role( $role );
+			if ( $r ) {
+				$r->remove_cap( Handoff_Capability::CAP );
+			}
+		}
+	}
+
+	private function handoff_roles_form(): void {
+		$now = array_flip( $this->handoff_roles_now() );
+		echo '<h2>One-click sign-in to Amalfi</h2>';
+		echo '<p>People in the roles you tick see the Amalfi links (admin menu, toolbar, and the <code>[amalfi_link page="..."]</code> shortcode). When a campaign Admin has switched one-click sign-in on in Amalfi, a click opens the page already signed in (after a one-time link with Google or Microsoft on each browser); otherwise it opens the ordinary Amalfi sign-in. Nobody is ticked until you choose. Unticking a role, removing someone from the site or deleting them revokes their Amalfi link.</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="amalfi_connect_roles" />';
+		wp_nonce_field( self::NONCE, '_amalfi_nonce' );
+		echo '<fieldset>';
+		foreach ( wp_roles()->roles as $role => $def ) {
+			echo '<label style="display:block"><input type="checkbox" name="handoff_roles[]" value="' . esc_attr( (string) $role ) . '"' . checked( isset( $now[ $role ] ), true, false ) . ' /> ' . esc_html( translate_user_role( (string) ( $def['name'] ?? $role ) ) ) . '</label>';
+		}
+		echo '</fieldset>';
+		submit_button( 'Save one-click sign-in roles', 'secondary' );
+		echo '</form>';
+	}
+
+	public function handle_roles(): void {
+		$this->guard_post();
+		$posted = isset( $_POST['handoff_roles'] ) && is_array( $_POST['handoff_roles'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['handoff_roles'] ) ) : array();
+		$known  = array_keys( wp_roles()->roles );
+		$chosen = array_values( array_intersect( $posted, $known ) );
+		update_option( self::OPTION_HANDOFF_ROLES, $chosen, false );
+		self::apply_handoff_roles( $chosen );
+		$this->back( self::SLUG . '-settings' );
+	}
+
+	public function handle_revoke_retry(): void {
+		$this->guard_post();
+		$r = $this->flush_revocations();
+		$this->back( self::SLUG, sprintf( 'Link revocations: %d sent, %d done, %d still waiting.', $r['sent'], $r['done'], $r['kept'] ) );
+	}
+
+	/** The click (admin-post.php?action=amalfi_handoff): Handoff_Handler decides; the token is made only here. */
+	public function handle_handoff(): void {
+		$handler = new Handoff_Handler(
+			new Wp_Handoff_Environment( $this ),
+			static function ( int $user_id, string $login, string $page, string $site ): Connection_Result {
+				return self::manager()->handoff_form( $user_id, $login, $page, $site );
+			}
+		);
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the handler verifies the nonce.
+		$query = wp_unslash( $_GET );
+		$res   = $handler->handle( is_array( $query ) ? $query : array() );
+		status_header( $res->status );
+		foreach ( $res->headers as $name => $value ) {
+			if ( 'Location' === $name ) {
+				$value = esc_url_raw( $value ); // the stored, https-validated Amalfi address.
+			}
+			header( $name . ': ' . str_replace( array( "\r", "\n" ), '', $value ), true );
+		}
+		echo $res->body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built escaped by Handoff_Handler.
+		exit;
+	}
+
+	/** The holder's own page (people without manage_options): just the links. */
+	public function render_links(): void {
+		if ( ! current_user_can( Handoff_Capability::CAP ) ) {
+			wp_die( esc_html__( 'You do not have permission to do that.', 'amalfi-connect' ), 403 );
+		}
+		echo '<div class="wrap"><h1>AmalfiNation</h1>';
+		$links = $this->links_for_current_user( admin_url( 'admin-post.php' ) );
+		if ( ! $links ) {
+			echo '<p>No Amalfi pages are available from this website right now.</p></div>';
+			return;
+		}
+		echo '<ul>';
+		foreach ( $links as $link ) {
+			echo '<li><a href="' . esc_url( $link['href'] ) . '">' . esc_html( $link['label'] ) . ' ↗</a></li>';
+		}
+		echo '</ul></div>';
+	}
+
+	/** Toolbar node with the links, for people who never open wp-admin. */
+	public function admin_bar( $bar ): void {
+		if ( ! is_user_logged_in() || ! ( current_user_can( Handoff_Capability::CAP ) || current_user_can( self::CAP ) ) || ! is_object( $bar ) ) {
+			return;
+		}
+		$links = $this->links_for_current_user( admin_url( 'admin-post.php' ) );
+		if ( ! $links ) {
+			return;
+		}
+		$bar->add_node(
+			array(
+				'id'    => 'amalfi-connect',
+				'title' => esc_html( 'AmalfiNation' ),
+				'href'  => false,
+			)
+		);
+		foreach ( $links as $link ) {
+			$bar->add_node(
+				array(
+					'id'     => 'amalfi-connect-' . $link['page'],
+					'parent' => 'amalfi-connect',
+					'title'  => esc_html( $link['label'] ),
+					'href'   => esc_url( $link['href'] ),
+				)
+			);
+		}
+	}
+
+	/**
+	 * [amalfi_link page="doorknocking"]Door knocking[/amalfi_link]: a link for signed-in people
+	 * who may use it, nothing for anyone else. The link carries a nonce, never a token.
+	 *
+	 * @param mixed $atts
+	 */
+	public function shortcode( $atts, $content = null ): string {
+		if ( ! is_user_logged_in() || ! ( current_user_can( Handoff_Capability::CAP ) || current_user_can( self::CAP ) ) ) {
+			return '';
+		}
+		$atts = shortcode_atts( array( 'page' => '' ), is_array( $atts ) ? $atts : array(), 'amalfi_link' );
+		foreach ( $this->links_for_current_user( admin_url( 'admin-post.php' ) ) as $link ) {
+			if ( $link['page'] === $atts['page'] ) {
+				$text = is_string( $content ) && '' !== trim( $content ) ? wp_strip_all_tags( $content ) : $link['label'];
+				return '<a class="amalfi-connect-link" href="' . esc_url( $link['href'] ) . '">' . esc_html( $text ) . '</a>';
+			}
+		}
+		return '';
+	}
+
+	/** Revocation_Hooks queued someone on this site: send at the end of the request. */
+	public function revocations_touched( int $site_id ): void {
+		$this->revocation_sites[ $site_id ] = true;
+	}
+
+	public function flush_revocations_at_shutdown(): void {
+		foreach ( array_keys( $this->revocation_sites ) as $site_id ) {
+			$switched = is_multisite() && (int) $site_id !== (int) get_current_blog_id();
+			if ( $switched ) {
+				switch_to_blog( (int) $site_id );
+			}
+			try {
+				$this->flush_revocations( self::REVOKE_AT_SHUTDOWN );
+			} catch ( \Throwable $e ) {
+				// Kept in the queue; cron retries and the status page shows it.
+				unset( $e );
+			} finally {
+				if ( $switched ) {
+					restore_current_blog();
+				}
+			}
+		}
+		$this->revocation_sites = array();
+	}
+
+	/** Hourly: retry what is waiting (WordPress passes no useful argument to a cron action). */
+	public function cron_revocations(): void {
+		$this->flush_revocations();
+	}
+
+	/** @return array{sent:int,done:int,kept:int} */
+	public function flush_revocations( int $limit = Revocation_Queue::BATCH ): array {
+		$queue = new Revocation_Queue( new Option_Array_Store( Revocation_Queue::OPTION ) );
+		if ( ! $queue->pending() ) {
+			return array(
+				'sent' => 0,
+				'done' => 0,
+				'kept' => 0,
+			);
+		}
+		$m = self::manager();
+		return $queue->flush(
+			static function ( int $user_id ) use ( $m ): Connection_Result {
+				return $m->revoke_link( $user_id );
+			},
+			$limit
+		);
 	}
 
 	/* ---- actions ---- */
@@ -305,6 +666,7 @@ final class Plugin {
 		$code = isset( $_POST['code'] ) ? sanitize_text_field( wp_unslash( $_POST['code'] ) ) : '';
 		update_option( self::OPTION_SETTINGS, array( 'base_url' => $base ), false );
 		delete_transient( self::TRANSIENT_FEAT );
+		delete_transient( self::TRANSIENT_HANDOFF );
 		$r = self::manager()->connect(
 			$base,
 			$code,
@@ -328,6 +690,7 @@ final class Plugin {
 	public function handle_refresh(): void {
 		$this->guard_post();
 		delete_transient( self::TRANSIENT_FEAT );
+		delete_transient( self::TRANSIENT_HANDOFF );
 		$r = self::manager()->refresh();
 		$m = self::manager();
 		if ( $m->needs_rotation() ) {
@@ -369,6 +732,9 @@ final class Plugin {
 		$stop = ! empty( $_POST['stop_sync'] );
 		$r    = self::manager()->disconnect( $stop );
 		delete_transient( self::TRANSIENT_FEAT );
+		delete_transient( self::TRANSIENT_HANDOFF );
+		// A disconnect revokes every link of the connection in Amalfi: nothing is left to send.
+		delete_option( Revocation_Queue::OPTION );
 		$msg  = $r->message;
 		if ( $stop ) {
 			// Best effort, and whatever Amalfi said: stop the extension sending from this side too.
