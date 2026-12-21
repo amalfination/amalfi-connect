@@ -61,6 +61,19 @@ final class Handoff_Capability {
 	}
 
 	/**
+	 * May this user be handed off from this site? The one rule for the click handler, the menus
+	 * and the hourly audit: the user exists, on multisite is a member of this site, and their OWN
+	 * roles and capabilities grant amalfi_handoff. A super admin's blanket pass and capabilities
+	 * added on the fly by filters do not count, so minting and revocation always agree.
+	 *
+	 * @param mixed $user_caps
+	 * @param mixed $roles
+	 */
+	public static function allowed( bool $exists, bool $multisite, bool $member, $user_caps, $roles ): bool {
+		return $exists && ( ! $multisite || $member ) && self::grants( $user_caps, $roles );
+	}
+
+	/**
 	 * Roles that granted the capability in $old and do not in $new (taken away, or the role deleted).
 	 *
 	 * @param mixed $old

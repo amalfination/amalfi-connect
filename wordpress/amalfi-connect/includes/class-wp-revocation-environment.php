@@ -69,7 +69,7 @@ final class Wp_Revocation_Environment implements Revocation_EnvironmentInterface
 		}
 		try {
 			if ( 'active' === Plugin::manager()->status() ) {
-				( new Revocation_Queue( new Option_Array_Store( Revocation_Queue::OPTION ) ) )->add( $user_id );
+				Plugin::queue()->add( $user_id );
 				$this->plugin->revocations_touched( $site_id );
 			}
 		} finally {

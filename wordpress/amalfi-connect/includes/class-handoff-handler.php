@@ -1,6 +1,8 @@
 <?php
 /**
- * The click handler for Phase 2's one-click hand-off (admin-post.php?action=amalfi_handoff).
+ * The click handler for Phase 2's one-click hand-off: home_url( '/' )?amalfi_handoff=<page>&_wpnonce=...
+ * It is served from the SITE's own address, never wp-admin, so the page that posts the token has
+ * the connected site's origin, which is what Amalfi checks the form's Origin against.
  * Pure: everything it needs from WordPress comes through Handoff_EnvironmentInterface, and the
  * token is made by the $mint callable, so it is unit-tested. Built by cyan.
  *
@@ -31,7 +33,7 @@ defined( 'ABSPATH' ) || defined( 'AMALFI_CONNECT_TESTS' ) || exit;
 final class Handoff_Handler {
 
 	const ACTION          = 'amalfi_handoff';
-	const PAGE_PARAM      = 'amalfi_page';
+	const PAGE_PARAM      = 'amalfi_handoff';
 	const NONCE_PARAM     = '_wpnonce';
 	const REFERRER_POLICY = 'strict-origin-when-cross-origin';
 	const FORM_ID         = 'amalfi-handoff';
@@ -121,8 +123,8 @@ final class Handoff_Handler {
 		$body = self::head( 'Opening Amalfination' )
 			. '<form id="' . self::FORM_ID . '" method="post" action="' . self::esc( $action ) . '">'
 			. '<input type="hidden" name="assertion" value="' . self::esc( $assertion ) . '">'
-			. '<noscript><p>' . self::esc( 'Press the button to open Amalfination. The button works for one minute.' ) . '</p>'
-			. '<button type="submit">' . self::esc( 'Continue to Amalfination' ) . '</button></noscript>'
+			. '<p>' . self::esc( 'Opening Amalfination. If nothing happens, press the button (it works for one minute).' ) . '</p>'
+			. '<button type="submit">' . self::esc( 'Continue to Amalfination' ) . '</button>'
 			. '</form><script>' . self::script() . '</script></body></html>';
 		return new Handoff_Response( 200, self::headers(), $body );
 	}

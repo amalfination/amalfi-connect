@@ -50,7 +50,7 @@ final class HandoffHandlerTest extends TestCase {
 		$this->mint_answer = null;
 	}
 
-	private function handle( array $query = array( 'amalfi_page' => 'doorknocking', '_wpnonce' => 'n0nce' ) ): Handoff_Response {
+	private function handle( array $query = array( 'amalfi_handoff' => 'doorknocking', '_wpnonce' => 'n0nce' ) ): Handoff_Response {
 		$h = new Handoff_Handler(
 			$this->env,
 			function ( int $uid, string $login, string $page, string $site ): Connection_Result {
@@ -74,7 +74,9 @@ final class HandoffHandlerTest extends TestCase {
 		$this->assertStringContainsString( '<form id="amalfi-handoff" method="post" action="https://amalfination.test/wp/handoff">', $res->body );
 		$this->assertStringContainsString( '<input type="hidden" name="assertion" value="aaa.bbb.ccc">', $res->body );
 		$this->assertStringContainsString( '<meta name="referrer" content="strict-origin-when-cross-origin">', $res->body );
-		$this->assertMatchesRegularExpression( '#<noscript>.*<button type="submit">Continue to Amalfination</button></noscript>#', $res->body );
+		// Visible whether or not the inline script runs (blocked by CSP, an extension or no JavaScript).
+		$this->assertStringContainsString( '<button type="submit">Continue to Amalfination</button></form>', $res->body );
+		$this->assertStringNotContainsString( '<noscript>', $res->body );
 		$this->assertSame( array( array( 'n0nce', 'amalfi_handoff:doorknocking' ) ), $this->env->nonce_checks, 'the nonce is checked for THIS page' );
 	}
 
@@ -95,26 +97,26 @@ final class HandoffHandlerTest extends TestCase {
 	}
 
 	public function test_no_nonce_is_refused_without_minting(): void {
-		$res = $this->handle( array( 'amalfi_page' => 'doorknocking' ) );
+		$res = $this->handle( array( 'amalfi_handoff' => 'doorknocking' ) );
 		$this->assertSame( 403, $res->status );
 		$this->assertSame( array(), $this->minted );
 	}
 
 	public function test_a_wrong_nonce_is_refused_without_minting(): void {
-		$res = $this->handle( array( 'amalfi_page' => 'doorknocking', '_wpnonce' => 'forged' ) );
+		$res = $this->handle( array( 'amalfi_handoff' => 'doorknocking', '_wpnonce' => 'forged' ) );
 		$this->assertSame( 403, $res->status );
 		$this->assertSame( array(), $this->minted );
 	}
 
 	public function test_a_nonce_for_another_page_does_not_open_this_one(): void {
-		$res = $this->handle( array( 'amalfi_page' => 'maps', '_wpnonce' => 'n0nce' ) );
+		$res = $this->handle( array( 'amalfi_handoff' => 'maps', '_wpnonce' => 'n0nce' ) );
 		$this->assertSame( 403, $res->status );
 		$this->assertSame( array( array( 'n0nce', 'amalfi_handoff:maps' ) ), $this->env->nonce_checks );
 		$this->assertSame( array(), $this->minted );
 	}
 
 	public function test_a_nonce_that_is_not_a_string_is_refused(): void {
-		$res = $this->handle( array( 'amalfi_page' => 'doorknocking', '_wpnonce' => array( 'n0nce' ) ) );
+		$res = $this->handle( array( 'amalfi_handoff' => 'doorknocking', '_wpnonce' => array( 'n0nce' ) ) );
 		$this->assertSame( 403, $res->status );
 		$this->assertSame( array(), $this->minted );
 	}
@@ -149,7 +151,7 @@ final class HandoffHandlerTest extends TestCase {
 	public function test_a_page_amalfi_does_not_offer_or_a_bad_key_is_404(): void {
 		foreach ( array( 'settings', '../admin', '', 'DOORKNOCKING' ) as $page ) {
 			$this->env->nonce_checks = array();
-			$res                     = $this->handle( array( 'amalfi_page' => $page, '_wpnonce' => 'n0nce' ) );
+			$res                     = $this->handle( array( 'amalfi_handoff' => $page, '_wpnonce' => 'n0nce' ) );
 			$this->assertSame( 404, $res->status, $page );
 		}
 		$this->assertSame( 404, $this->handle( array( '_wpnonce' => 'n0nce' ) )->status );
@@ -170,7 +172,7 @@ final class HandoffHandlerTest extends TestCase {
 		$this->env->cap     = false;
 		$this->assertSame( 403, $this->handle()->status );
 		$this->env->cap = true;
-		$this->assertSame( 403, $this->handle( array( 'amalfi_page' => 'doorknocking' ) )->status );
+		$this->assertSame( 403, $this->handle( array( 'amalfi_handoff' => 'doorknocking' ) )->status );
 	}
 
 	public function test_a_mint_failure_is_a_plain_503(): void {

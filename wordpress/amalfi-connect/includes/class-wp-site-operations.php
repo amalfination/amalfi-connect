@@ -49,7 +49,8 @@ final class Wp_Site_Operations implements Site_OperationsInterface {
 		// revocation queue and the capability can simply go (no hooks run during uninstall).
 		delete_transient( Plugin::TRANSIENT_HANDOFF );
 		delete_option( Plugin::OPTION_HANDOFF_ROLES );
-		delete_option( Revocation_Queue::OPTION );
+		( new Option_Row_Store( Revocation_Queue::PREFIX ) )->clear();
+		( new Option_Row_Store( Handoff_Audit::PREFIX ) )->clear();
 		wp_clear_scheduled_hook( Plugin::CRON_REVOKE );
 		foreach ( array_keys( wp_roles()->roles ) as $role ) {
 			$r = get_role( (string) $role );

@@ -2,6 +2,7 @@
 require_once __DIR__ . '/Fakes.php';
 
 use AmalfiConnect\Connection_Result;
+use AmalfiConnect\Handoff_Audit;
 use AmalfiConnect\Revocation_EnvironmentInterface;
 use AmalfiConnect\Revocation_Hooks;
 use AmalfiConnect\Revocation_Queue;
@@ -163,18 +164,23 @@ final class RevocationTest extends TestCase {
 
 	/* ---- the queue ---- */
 
-	private function queue( Memory_Store $store, int &$now ): Revocation_Queue {
-		return new Revocation_Queue( $store, function () use ( &$now ) { return $now; } );
+	private function queue( Memory_Row_Store $store, int &$now, ?float &$t = null ): Revocation_Queue {
+		$t = $t ?? 0.0;
+		return new Revocation_Queue(
+			$store,
+			function () use ( &$now ) { return $now; },
+			function () use ( &$t ) { return $t; }
+		);
 	}
 
 	public function test_queue_adds_once_and_removes_on_success(): void {
-		$store = new Memory_Store();
+		$store = new Memory_Row_Store();
 		$now   = 100;
 		$q     = $this->queue( $store, $now );
 		$q->add( 42 );
 		$q->add( 42 );
 		$q->add( 0 );
-		$this->assertSame( array( 42 ), array_keys( $q->pending() ) );
+		$this->assertSame( array( '42' ), array_map( 'strval', array_keys( $q->pending() ) ) );
 		$calls = array();
 		$r     = $q->flush(
 			function ( int $uid ) use ( &$calls ) {
@@ -187,49 +193,149 @@ final class RevocationTest extends TestCase {
 		$this->assertSame( array(), $q->pending() );
 	}
 
-	public function test_queue_keeps_failures_with_their_error_and_drops_nothing_to_revoke(): void {
-		$store = new Memory_Store();
+	/** Probe: two requests, A reads, B adds 5, A adds 7: both must survive. */
+	public function test_concurrent_adds_are_never_lost(): void {
+		$store = new Memory_Row_Store();
+		$now   = 100;
+		$a     = $this->queue( $store, $now );
+		$b     = $this->queue( $store, $now );
+		$this->assertSame( array(), $a->pending() );
+		$b->add( 5 );
+		$a->add( 7 );
+		$this->assertSame( array( '5', '7' ), array_map( 'strval', array_keys( $a->pending() ) ) );
+	}
+
+	public function test_failures_keep_their_row_and_nothing_to_revoke_is_dropped(): void {
+		$store = new Memory_Row_Store();
 		$now   = 100;
 		$q     = $this->queue( $store, $now );
-		foreach ( array( 1, 2, 3, 4, 5 ) as $u ) {
+		foreach ( array( 1, 2, 3, 4 ) as $u ) {
 			$q->add( $u );
 		}
 		$answers = array(
-			1 => new Connection_Result( false, 'x', array( 'error' => 'unavailable' ) ),
-			2 => new Connection_Result( false, 'x', array( 'error' => '' ) ),
-			3 => new Connection_Result( false, 'x', array( 'error' => 'connection_revoked' ) ),
-			4 => new Connection_Result( false, 'x', array( 'error' => 'connection_pending' ) ),
+			1 => new Connection_Result( false, 'x', array( 'error' => 'invalid_client' ) ),
+			2 => new Connection_Result( false, 'x', array( 'error' => 'connection_revoked' ) ),
+			3 => new Connection_Result( false, 'x', array( 'error' => 'connection_pending' ) ),
+			4 => new Connection_Result( false, 'x', array( 'error' => 'invalid_request' ) ),
 		);
 		$now = 200;
-		$r   = $q->flush(
-			function ( int $uid ) use ( $answers ) {
-				if ( 5 === $uid ) {
-					throw new \RuntimeException( 'boom' );
-				}
-				return $answers[ $uid ];
-			}
-		);
-		$this->assertSame( array( 'sent' => 5, 'done' => 2, 'kept' => 3 ), $r );
+		$r   = $q->flush( fn( int $uid ) => $answers[ $uid ] );
+		$this->assertSame( array( 'sent' => 4, 'done' => 2, 'kept' => 2 ), $r );
 		$p = $q->pending();
-		$this->assertSame( array( 1, 2, 5 ), array_keys( $p ) );
-		$this->assertSame( array( 'added' => 100, 'attempts' => 1, 'last_try' => 200, 'error' => 'unavailable' ), $p[1] );
-		$this->assertSame( 'no_answer', $p[2]['error'] );
-		$this->assertSame( 'exception', $p[5]['error'] );
+		$this->assertSame( array( 'added' => 100, 'attempts' => 1, 'last_try' => 200, 'error' => 'invalid_client' ), $p['1'] );
+		$this->assertSame( 'invalid_request', $p['4']['error'] );
 	}
 
-	public function test_queue_flush_respects_the_limit_and_keeps_someone_added_meanwhile(): void {
-		$store = new Memory_Store();
-		$now   = 100;
+	public function test_a_run_stops_when_amalfi_cannot_be_reached_and_keeps_the_rest(): void {
+		foreach ( array( '' => 'no_answer', 'unavailable' => 'unavailable', 'rate_limited' => 'rate_limited', 'not_connected' => 'not_connected' ) as $code => $stored ) {
+			$store = new Memory_Row_Store();
+			$now   = 100;
+			$q     = $this->queue( $store, $now );
+			foreach ( array( 1, 2, 3 ) as $u ) {
+				$q->add( $u );
+			}
+			$calls = 0;
+			$r     = $q->flush(
+				function () use ( &$calls, $code ) {
+					++$calls;
+					return new Connection_Result( false, 'x', array( 'error' => $code ) );
+				}
+			);
+			$this->assertSame( 1, $calls, "stops after '$code'" );
+			$this->assertSame( 3, $r['kept'] );
+			$this->assertSame( $stored, $q->pending()['1']['error'] );
+		}
+		$store = new Memory_Row_Store();
 		$q     = $this->queue( $store, $now );
-		$q->add( 1 );
-		$q->add( 2 );
-		$q->flush(
-			function ( int $uid ) use ( $q ) {
-				$q->add( 9 ); // a hook in the same request.
+		$q->add( 9 );
+		$q->flush( function () { throw new \RuntimeException( 'boom' ); } );
+		$this->assertSame( 'exception', $q->pending()['9']['error'] );
+	}
+
+	/** a big queue drains in one run (no fixed 20), bounded only by the time budget. */
+	public function test_the_cron_drains_until_empty_within_its_budget(): void {
+		$store = new Memory_Row_Store();
+		$now   = 100;
+		$t     = 0.0;
+		$q     = $this->queue( $store, $now, $t );
+		for ( $u = 1; $u <= 2000; $u++ ) {
+			$q->add( $u );
+		}
+		$r = $q->flush(
+			function () use ( &$t ) {
+				$t += 0.005;
 				return new Connection_Result( true, 'ok' );
-			},
-			1
+			}
 		);
-		$this->assertSame( array( 2, 9 ), array_keys( $q->pending() ) );
+		$this->assertSame( array( 'sent' => 2000, 'done' => 2000, 'kept' => 0 ), $r );
+
+		for ( $u = 1; $u <= 100; $u++ ) {
+			$q->add( $u );
+		}
+		$t = 0.0;
+		$r = $q->flush(
+			function () use ( &$t ) {
+				$t += 1.0;
+				return new Connection_Result( true, 'ok' );
+			}
+		);
+		$this->assertSame( 20, $r['sent'], '20 s budget at 1 s a call' );
+		$this->assertSame( 80, $r['kept'] );
+		$this->assertSame( 3, $q->flush( fn() => new Connection_Result( true, 'ok' ), 3 )['sent'], 'the shutdown limit' );
+	}
+
+	/* ---- the hourly audit ---- */
+
+	public function test_the_audit_revokes_recorded_users_who_are_no_longer_allowed_and_forgets_them(): void {
+		$now     = 100;
+		$minted  = new Memory_Row_Store();
+		$qrows   = new Memory_Row_Store();
+		$queue   = $this->queue( $qrows, $now );
+		$audit   = new Handoff_Audit( $minted, $queue, fn() => $now, fn() => 0.0 );
+		foreach ( array( 10, 11, 12 ) as $u ) {
+			$audit->record( $u );
+		}
+		$audit->record( 10 );
+		$this->assertSame( array( 10, 11, 12 ), $audit->recorded() );
+		$r = $audit->run( fn( int $uid ) => 11 === $uid );
+		$this->assertSame( array( 'checked' => 3, 'revoked' => 2 ), $r );
+		$this->assertSame( array( '10', '12' ), array_map( 'strval', array_keys( $queue->pending() ) ) );
+		$this->assertSame( array( 11 ), $audit->recorded(), 'the revoked are forgotten, the allowed kept' );
+		$audit->forget_all();
+		$this->assertSame( array(), $audit->recorded() );
+	}
+
+	/** The WordPress glue: the click records, the hourly job audits before it drains. */
+	public function test_the_plugin_records_at_the_click_and_audits_hourly(): void {
+		$plugin = (string) file_get_contents( __DIR__ . '/../../includes/class-plugin.php' );
+		$this->assertMatchesRegularExpression( '/handoff_form\( \$user_id, \$login, \$page, \$site \);\s*if \( \$r->ok \) \{\s*(\/\/[^\n]*\s*)?self::audit\(\)->record\( \$user_id \);/', $plugin );
+		$this->assertMatchesRegularExpression( "/function cron_revocations\\(\\): void \\{\\s*if \\( 'active' === self::manager\\(\\)->status\\(\\) \\) \\{\\s*self::audit\\(\\)->run\\( array\\( self::class, 'user_allowed' \\) \\);/", $plugin );
+	}
+
+	public function test_the_audit_respects_its_budget(): void {
+		$now    = 100;
+		$t      = 0.0;
+		$minted = new Memory_Row_Store();
+		$audit  = new Handoff_Audit( $minted, $this->queue( new Memory_Row_Store(), $now ), fn() => $now, function () use ( &$t ) { return $t; } );
+		foreach ( range( 1, 50 ) as $u ) {
+			$audit->record( $u );
+		}
+		$r = $audit->run(
+			function () use ( &$t ) {
+				$t += 1.0;
+				return true;
+			}
+		);
+		$this->assertSame( 20, $r['checked'] );
+	}
+
+	/** the rule the click, the menus and the audit all use. */
+	public function test_allowed_needs_existence_membership_on_multisite_and_own_capability(): void {
+		$roles = self::roles( array( 'editor' ) );
+		$this->assertTrue( \AmalfiConnect\Handoff_Capability::allowed( true, false, false, array( 'editor' => true ), $roles ) );
+		$this->assertTrue( \AmalfiConnect\Handoff_Capability::allowed( true, true, true, array( 'editor' => true ), $roles ) );
+		$this->assertFalse( \AmalfiConnect\Handoff_Capability::allowed( false, false, false, array( 'editor' => true ), $roles ), 'deleted' );
+		$this->assertFalse( \AmalfiConnect\Handoff_Capability::allowed( true, true, false, array( 'editor' => true ), $roles ), 'not a member' );
+		$this->assertFalse( \AmalfiConnect\Handoff_Capability::allowed( true, true, true, array( 'administrator' => true ), $roles ), 'a super admin\'s role without the capability' );
 	}
 }

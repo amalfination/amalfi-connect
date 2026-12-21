@@ -33,8 +33,14 @@ final class Wp_Handoff_Environment implements Handoff_EnvironmentInterface {
 		return false !== wp_verify_nonce( $nonce, $action );
 	}
 
+	/**
+	 * The user's OWN roles and capabilities on this site (Handoff_Capability::grants), never
+	 * current_user_can(): a super admin passes that for every capability on every site, and the
+	 * hourly audit and the revocation hooks judge by the same stored data.
+	 */
 	public function can_handoff(): bool {
-		return current_user_can( Handoff_Capability::CAP );
+		$uid = (int) get_current_user_id();
+		return $uid > 0 && Handoff_Capability::grants( Plugin::user_caps_here( $uid ), Plugin::roles_here() );
 	}
 
 	public function is_multisite(): bool {

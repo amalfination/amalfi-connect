@@ -128,6 +128,29 @@ final class HandoffConnectionTest extends TestCase {
 		$this->assertSame( 'invalid_request', $m->revoke_link( 0 )->data['error'] );
 	}
 
+	/** only a disconnect Amalfi confirmed may clear the waiting revocations. */
+	public function test_disconnect_says_whether_amalfi_confirmed_it(): void {
+		$m = $this->connected();
+		$this->http->reply( 200, array( 'status' => 'revoked', 'sync_stopped' => false, 'sync_stop_error' => null ) );
+		$this->assertTrue( $m->disconnect( false )->data['server_confirmed'] ?? false );
+
+		$m = $this->connected();
+		$this->http->reply( 403, array( 'error' => 'connection_revoked' ) );
+		$this->assertTrue( $m->disconnect( false )->data['server_confirmed'] ?? false );
+
+		$m = $this->connected();
+		$this->http->reply( 503, array( 'error' => 'unavailable' ) );
+		$r = $m->disconnect( false );
+		$this->assertTrue( $r->ok, 'still disconnected locally' );
+		$this->assertFalse( $r->data['server_confirmed'] ?? false );
+
+		$m = $this->connected();
+		$this->assertFalse( $m->disconnect( false )->data['server_confirmed'] ?? false, 'no answer at all' );
+
+		$plugin = (string) file_get_contents( __DIR__ . '/../../includes/class-plugin.php' );
+		$this->assertMatchesRegularExpression( "/if \\( ! empty\\( \\\$r->data\\['server_confirmed'\\] \\) \\) \\{\\s*\\/\\/[^\\n]*\\n\\s*self::queue\\(\\)->clear\\(\\);/", $plugin, 'the plugin clears the queue only when confirmed' );
+	}
+
 	public function test_refresh_reports_the_switch_and_the_clock(): void {
 		$m = $this->connected();
 		$this->http->reply( 200, array( 'status' => 'active', 'handoff_enabled' => true, 'server_time' => $this->now + 45 ) );

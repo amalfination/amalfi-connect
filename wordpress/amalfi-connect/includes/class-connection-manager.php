@@ -275,15 +275,16 @@ final class Connection_Manager {
 	public function disconnect( bool $stop_sync ): Connection_Result {
 		$s = $this->state();
 		if ( empty( $s ) ) {
-			return new Connection_Result( true, 'Not connected.' );
+			return new Connection_Result( true, 'Not connected.', array( 'server_confirmed' => true ) );
 		}
 		$stop = $stop_sync && 'active' === ( $s['status'] ?? '' );
 		$r    = $this->call( 'POST', '/disconnect', $this->json( array( 'stop_sync' => $stop ) ) );
 		$this->store->clear();
 		if ( ! $r['ok'] ) {
 			if ( 'connection_revoked' === $r['error'] ) {
-				return new Connection_Result( true, 'Disconnected. Amalfi had already revoked this connection.' );
+				return new Connection_Result( true, 'Disconnected. Amalfi had already revoked this connection.', array( 'server_confirmed' => true ) );
 			}
+			// data['server_confirmed'] stays unset: Amalfi was not told, so its links may still be live.
 			return new Connection_Result( true, 'Disconnected here. Amalfi could not be reached; ask an Amalfi administrator to disconnect the site there too.' . ( $stop ? ' Amalfi did NOT replace the webhook secret: ask them to stop CiviCRM sync there, or replace the secret in Amalfi.' : '' ) );
 		}
 		$msg = 'Disconnected.';
@@ -302,7 +303,7 @@ final class Connection_Manager {
 			// An older Amalfi that does not report the outcome.
 			$msg .= ' Amalfi was asked to stop CiviCRM sync but did not say whether it worked: check in Amalfi.';
 		}
-		return new Connection_Result( true, $msg );
+		return new Connection_Result( true, $msg, array( 'server_confirmed' => true ) );
 	}
 
 	/** Plain words for the fixed codes Amalfi gives when it did not stop sync. */
