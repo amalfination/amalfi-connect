@@ -21,7 +21,11 @@ interface Handoff_EnvironmentInterface {
 	/** wp_verify_nonce for this person and action. */
 	public function verify_nonce( string $nonce, string $action ): bool;
 
-	/** current_user_can( 'amalfi_handoff' ). A super admin passes this on every site of a network. */
+	/**
+	 * Whether the current user holds amalfi_handoff from their OWN roles and capabilities
+	 * (Handoff_Capability::grants). Never current_user_can(): that gives a super admin the blanket
+	 * pass on every site, which would mint hand-offs the site's chosen roles do not allow.
+	 */
 	public function can_handoff(): bool;
 
 	public function is_multisite(): bool;

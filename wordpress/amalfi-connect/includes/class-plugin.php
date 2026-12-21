@@ -43,11 +43,11 @@ final class Plugin {
 		if ( false === get_option( self::OPTION_SETTINGS, false ) ) {
 			add_option( self::OPTION_SETTINGS, array( 'base_url' => Settings_Validator::DEFAULT_BASE_URL ), '', false );
 		}
-		// amalfi_handoff goes only to the roles an administrator chose (none until they do).
+		// amalfi_handoff goes only to the roles an administrator chose (none until they do). Applied
+		// even when none are chosen, so a role given the capability some other way while the plugin
+		// was inactive loses it again.
 		$chosen = get_option( self::OPTION_HANDOFF_ROLES, array() );
-		if ( is_array( $chosen ) && $chosen ) {
-			self::apply_handoff_roles( $chosen );
-		}
+		self::apply_handoff_roles( is_array( $chosen ) ? $chosen : array() );
 		if ( ! wp_next_scheduled( self::CRON_REVOKE ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', self::CRON_REVOKE );
 		}

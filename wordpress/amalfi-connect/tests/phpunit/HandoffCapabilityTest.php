@@ -46,6 +46,28 @@ final class HandoffCapabilityTest extends TestCase {
 		$this->assertSame( array( 'add' => array(), 'remove' => array( 'editor', 'author' ) ), Handoff_Capability::plan( array(), $this->roles( array( 'editor', 'author' ) ) ) );
 	}
 
+	public function test_plan_with_no_roles_chosen_removes_it_everywhere(): void {
+		$roles = array(
+			'editor' => array( 'capabilities' => array( Handoff_Capability::CAP => true ) ),
+			'author' => array( 'capabilities' => array() ),
+		);
+		$this->assertSame( array( 'add' => array(), 'remove' => array( 'editor' ) ), Handoff_Capability::plan( array(), $roles ) );
+	}
+
+	public function test_activation_applies_the_chosen_roles_even_when_none_are_chosen(): void {
+		$plugin = (string) file_get_contents( __DIR__ . '/../../includes/class-plugin.php' );
+		$start  = strpos( $plugin, 'public static function activate()' );
+		$body   = substr( $plugin, $start, strpos( $plugin, 'public static function deactivate()' ) - $start );
+		$this->assertStringContainsString( 'self::apply_handoff_roles( is_array( $chosen ) ? $chosen : array() );', $body );
+		$this->assertStringNotContainsString( '&& $chosen', $body );
+	}
+
+	public function test_the_capability_contract_never_points_at_current_user_can(): void {
+		$doc = (string) file_get_contents( __DIR__ . '/../../includes/interface-handoff-environment-interface.php' );
+		$this->assertStringContainsString( 'Handoff_Capability::grants', $doc );
+		$this->assertStringNotContainsString( "current_user_can( 'amalfi_handoff' ). A super admin passes", $doc );
+	}
+
 	public function test_clock_warning_beyond_30_seconds_only(): void {
 		$this->assertSame( '', Handoff_Status::clock_warning( null ) );
 		$this->assertSame( '', Handoff_Status::clock_warning( 30 ) );
