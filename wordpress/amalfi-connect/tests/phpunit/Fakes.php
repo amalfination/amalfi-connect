@@ -106,3 +106,16 @@ final class Fake_Civi_Api implements \AmalfiConnect\Civi_ApiInterface {
 		return array( 'is_error' => 0 );
 	}
 }
+
+/** Built by cyan. Rows in memory, shared by every queue made on it (like options shared by requests). */
+final class Memory_Row_Store implements \AmalfiConnect\Row_StoreInterface {
+	public array $rows = array();
+	public function all(): array { return $this->rows; }
+	public function add( string $key, array $row ): void {
+		if ( ! array_key_exists( $key, $this->rows ) ) {
+			$this->rows[ $key ] = $row;
+		}
+	}
+	public function put( string $key, array $row ): void { $this->rows[ $key ] = $row; }
+	public function delete( string $key ): void { unset( $this->rows[ $key ] ); }
+}

@@ -45,5 +45,18 @@ final class Wp_Site_Operations implements Site_OperationsInterface {
 		delete_option( Plugin::OPTION_SETTINGS );
 		delete_option( Option_State_Store::OPTION );
 		delete_transient( Plugin::TRANSIENT_FEAT );
+		// Phase 2. The disconnect above revoked every link of the connection in Amalfi, so the
+		// revocation queue and the capability can simply go (no hooks run during uninstall).
+		delete_transient( Plugin::TRANSIENT_HANDOFF );
+		delete_option( Plugin::OPTION_HANDOFF_ROLES );
+		( new Option_Row_Store( Revocation_Queue::PREFIX ) )->clear();
+		( new Option_Row_Store( Handoff_Audit::PREFIX ) )->clear();
+		wp_clear_scheduled_hook( Plugin::CRON_REVOKE );
+		foreach ( array_keys( wp_roles()->roles ) as $role ) {
+			$r = get_role( (string) $role );
+			if ( $r && $r->has_cap( Handoff_Capability::CAP ) ) {
+				$r->remove_cap( Handoff_Capability::CAP );
+			}
+		}
 	}
 }

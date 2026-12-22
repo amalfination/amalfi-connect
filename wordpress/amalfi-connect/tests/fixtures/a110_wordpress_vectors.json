@@ -783,5 +783,331 @@
       "verdict": "refuse",
       "reason": "signature"
     }
+  ],
+  "handoff": {
+    "audience": "https://amalfination.test/wp/handoff",
+    "required_claims": [
+      "iss",
+      "aud",
+      "iat",
+      "exp",
+      "jti",
+      "sub",
+      "page",
+      "wp_site"
+    ],
+    "optional_claims": [
+      "wp_login"
+    ],
+    "refused_claims": [
+      "wp_email",
+      "civicrm_contact_id"
+    ],
+    "jti_store_prefix": "wp_hjti#",
+    "sub": "the WordPress user id as a decimal string: no sign, no leading zero, at most 20 digits",
+    "wp_site": "home_url(); compared with the connection's site address after normalising (scheme and host lower case, default port and trailing slash dropped, path kept)",
+    "connections": [
+      {
+        "connection_id": "wpc_TestConnection00000000",
+        "site_url": "https://campaign.example.org",
+        "kids": [
+          "wpk_TestKeyOne000000",
+          "wpk_TestKeyTwo000000"
+        ],
+        "handoff_enabled": true
+      },
+      {
+        "connection_id": "wpc_TestConnectionB0000000",
+        "site_url": "https://campaign.example.org/campb",
+        "kids": [
+          "wpk_TestKeyConnB0000"
+        ],
+        "seed_b64url": "sxPHDdWWNsLJ8jESTT8bOxY8zjYjJ81WCQl5DIJo4hM",
+        "public_key": "r1RpJOZPUHbNJdXKOGpFnr20rrsysxLZ14Cp05YhWto",
+        "handoff_enabled": true
+      }
+    ]
+  },
+  "handoffs": [
+    {
+      "name": "valid",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi12YWxpZC0wMDAwMDAwMSIsInN1YiI6IjQyIiwicGFnZSI6ImRvb3Jrbm9ja2luZyIsIndwX3NpdGUiOiJodHRwczovL2NhbXBhaWduLmV4YW1wbGUub3JnIiwid3BfbG9naW4iOiJqYW5lIn0.kzABDDN0VcR6V1HcbkSA8kUnuhoCAHD69poHq9tiOQPNZcl1BLRman6B11HeAG0x1Wx1Ljht7jD7sJh_1xYHAQ",
+      "now": 1765000030,
+      "verdict": "accept",
+      "expect": {
+        "connection_id": "wpc_TestConnection00000000",
+        "wp_user_id": "42",
+        "page": "doorknocking",
+        "wp_login": "jane"
+      }
+    },
+    {
+      "name": "replayed",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi12YWxpZC0wMDAwMDAwMSIsInN1YiI6IjQyIiwicGFnZSI6ImRvb3Jrbm9ja2luZyIsIndwX3NpdGUiOiJodHRwczovL2NhbXBhaWduLmV4YW1wbGUub3JnIiwid3BfbG9naW4iOiJqYW5lIn0.kzABDDN0VcR6V1HcbkSA8kUnuhoCAHD69poHq9tiOQPNZcl1BLRman6B11HeAG0x1Wx1Ljht7jD7sJh_1xYHAQ",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "replayed",
+      "reason": "replayed"
+    },
+    {
+      "name": "valid without wp_login, signed by the second key",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5VHdvMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi12YWxpZC0wMDAwMDAwMiIsInN1YiI6IjciLCJwYWdlIjoiZXZlbnRzIiwid3Bfc2l0ZSI6Imh0dHBzOi8vY2FtcGFpZ24uZXhhbXBsZS5vcmcifQ.yGo_L-2OSBdujJL0unCtzuRw2bg_fZhMcX0zyEzf1oVKp1xXZ8635nwo89Gg_qwjm49CuCNoU_aU3EWb1tSnCg",
+      "now": 1765000030,
+      "verdict": "accept",
+      "expect": {
+        "connection_id": "wpc_TestConnection00000000",
+        "wp_user_id": "7",
+        "page": "events",
+        "wp_login": ""
+      }
+    },
+    {
+      "name": "wp_site with a trailing slash and capitals (normalised)",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi12YWxpZC0wMDAwMDAwMyIsInN1YiI6IjQyIiwicGFnZSI6ImRvb3Jrbm9ja2luZyIsIndwX3NpdGUiOiJodHRwczovL0NhbXBhaWduLkV4YW1wbGUub3JnLyIsIndwX2xvZ2luIjoiamFuZSJ9.ya7oL-iBf2dqvESMxROEjupGplz4ar3B4nCNGK41aKqkeBjNHZqnxEcn7FJ22UBg1GT_F7DtJssuz0WR5KmhDw",
+      "now": 1765000030,
+      "verdict": "accept",
+      "expect": {
+        "connection_id": "wpc_TestConnection00000000",
+        "wp_user_id": "42",
+        "page": "doorknocking",
+        "wp_login": "jane"
+      }
+    },
+    {
+      "name": "valid for the second connection (sibling site on the same host)",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5Q29ubkIwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb25CMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi12YWxpZC0wMDAwMDAwNCIsInN1YiI6IjQyIiwicGFnZSI6ImRvb3Jrbm9ja2luZyIsIndwX3NpdGUiOiJodHRwczovL2NhbXBhaWduLmV4YW1wbGUub3JnL2NhbXBiIiwid3BfbG9naW4iOiJqYW5lIn0.Y8iSfgQA-vUEjQsUBMUWOqZgdFGSPXgt8pS9eEYaD9CffdES1DS7fr7b8-dlDqeMGRMScg17ZnKC4_empenUDA",
+      "now": 1765000030,
+      "verdict": "accept",
+      "expect": {
+        "connection_id": "wpc_TestConnectionB0000000",
+        "wp_user_id": "42",
+        "page": "doorknocking",
+        "wp_login": "jane"
+      }
+    },
+    {
+      "name": "expired, beyond the 60 s skew",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1leHBpcmVkLTAwMDAwMDEiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.yQmsb6IiTz8bHHdsGEFi3TRkmiRVjVCzclwIAczzHJM4-SRq8m81_zS1hISlCWUi7LRasRyi3SAgs7j48KxgBw",
+      "now": 1765000146,
+      "verdict": "refuse",
+      "error": "expired",
+      "reason": "expired"
+    },
+    {
+      "name": "issued more than 60 s in the future",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDA5MSwiZXhwIjoxNzY1MDAwMTUwLCJqdGkiOiJqdGktaGFuZG9mZi1mdXR1cmUtMDAwMDAwMDEiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.A8-4GpDveP5vFzIvopwtytiQvBlFKu8vsSlG0Z_X_U87W22DzpxJ_NxT7NXHqLkLyxvE8w402F_XNPMmKHIFBg",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "clock",
+      "reason": "skew"
+    },
+    {
+      "name": "lives longer than 120 s",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyMCwiZXhwIjoxNzY1MDAwMTQxLCJqdGkiOiJqdGktaGFuZG9mZi1saWZlLTAwMDAwMDAwMDEiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.QdB4oyneLMKfT9PbJlVegBCIBn7pSO-lGPOAlOD6d68kkHa6A4VesseNBQUDMSAjqIBEvBWMK7DEVZoSno1hCA",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "times"
+    },
+    {
+      "name": "iss names another connection (its key does not have this kid)",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb25CMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1pc3MtMDAwMDAwMDAwMDEiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.BVyJynkMWBuqDRwYoy91kpC3TcQiIns8IKia4zxYkPYjTvdCV7rfCDkD5jfiuvn66LR0vS4hY7RaWAPBgHhtAQ",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "unknown_kid"
+    },
+    {
+      "name": "iss names an unknown connection",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVW5rbm93bkNvbm5lY3Rpb24wMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1pc3MtMDAwMDAwMDAwMDIiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.vmtDnIW_z_yIATW-NB6lLVuE2GaI4r60Yf1B4upcNCcMX3Ygo3bQh2-sbKcDtE7csd6WLl4p0Vao-HSMVPhyBA",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "unknown_connection"
+    },
+    {
+      "name": "another connection's token naming this connection's site",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5Q29ubkIwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb25CMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1zaXRlLTAwMDAwMDAwMDEiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.YWZ9RDjL6YBZv73UoMroVsuv6UlJROZY80LXOFP7wSFt5X41-I2BNFPBdMmunf5ZkgIAo7d5rYC85HSlnkP_BQ",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "wp_site"
+    },
+    {
+      "name": "client typ offered as a hand-off",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1jbGllbnQrand0Iiwia2lkIjoid3BrX1Rlc3RLZXlPbmUwMDAwMDAifQ.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi10eXAtMDAwMDAwMDAwMDEiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.IjAmmOyMOaVbiBRY2fea_UQwYFj804G4rmArbJ6lIc39VaKV1grIvdsYwPxbGGHPGvLrHDyYsaQFNY-z_LmLBw",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "typ"
+    },
+    {
+      "name": "pop typ offered as a hand-off",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1wb3Arand0Iiwia2lkIjoid3BrX1Rlc3RLZXlPbmUwMDAwMDAifQ.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi10eXAtMDAwMDAwMDAwMDIiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.s8UJOLdmJFgxwLScE_AkXN23HdH0vb-bdrKkvuy44eEkEs76PO4hOQ-5IPXI-pqc9niHRz18BBM9QI7wccCzDA",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "typ"
+    },
+    {
+      "name": "aud of the client API",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3QvYXBpL3YxL3dwIiwiaWF0IjoxNzY1MDAwMDI1LCJleHAiOjE3NjUwMDAwODUsImp0aSI6Imp0aS1oYW5kb2ZmLWF1ZC0wMDAwMDAwMDAwMSIsInN1YiI6IjQyIiwicGFnZSI6ImRvb3Jrbm9ja2luZyIsIndwX3NpdGUiOiJodHRwczovL2NhbXBhaWduLmV4YW1wbGUub3JnIiwid3BfbG9naW4iOiJqYW5lIn0.DgqnTUTzCiZ8UqOvQTDztRprYdkygJNglrW9PvhcA1YZpXzLeMdmy3mVGb9Xg6XtKaYh3QihRKYEQIwR6C7fBQ",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "aud"
+    },
+    {
+      "name": "aud on another host",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vZXZpbC5leGFtcGxlL3dwL2hhbmRvZmYiLCJpYXQiOjE3NjUwMDAwMjUsImV4cCI6MTc2NTAwMDA4NSwianRpIjoianRpLWhhbmRvZmYtYXVkLTAwMDAwMDAwMDAyIiwic3ViIjoiNDIiLCJwYWdlIjoiZG9vcmtub2NraW5nIiwid3Bfc2l0ZSI6Imh0dHBzOi8vY2FtcGFpZ24uZXhhbXBsZS5vcmciLCJ3cF9sb2dpbiI6ImphbmUifQ.CeqRlwTc7wxymbBlkUawmiRPhf0zMflPeXzKqijFRYbgLYWJGJDvX38GakSDyHwrwJU7psheCUGQQPqTupZFDw",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "aud"
+    },
+    {
+      "name": "missing sub",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1zdWItMDAwMDAwMDAwMDEiLCJwYWdlIjoiZG9vcmtub2NraW5nIiwid3Bfc2l0ZSI6Imh0dHBzOi8vY2FtcGFpZ24uZXhhbXBsZS5vcmciLCJ3cF9sb2dpbiI6ImphbmUifQ.8_mQD3732FcRfI1q5EVr1mviRAvVpNzGEdo5Xhe-TqPwsco7rlCRXp1J248hEL2S11GIljKwkAI9fo7qR4SQAQ",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "sub"
+    },
+    {
+      "name": "sub is a number, not a string",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1zdWItMDAwMDAwMDAwMDIiLCJzdWIiOjQyLCJwYWdlIjoiZG9vcmtub2NraW5nIiwid3Bfc2l0ZSI6Imh0dHBzOi8vY2FtcGFpZ24uZXhhbXBsZS5vcmciLCJ3cF9sb2dpbiI6ImphbmUifQ.AsgG_PD9Be1DEQlVW_I2Yz4Pz8WahLa2osFIQ5PC_wd-OsyJDJFPu7lu1mkUEPnklzkrS-Xiwx6v-tK0IH0eCQ",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "sub"
+    },
+    {
+      "name": "sub is not a decimal string",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1zdWItMDAwMDAwMDAwMDMiLCJzdWIiOiI0MmEiLCJwYWdlIjoiZG9vcmtub2NraW5nIiwid3Bfc2l0ZSI6Imh0dHBzOi8vY2FtcGFpZ24uZXhhbXBsZS5vcmciLCJ3cF9sb2dpbiI6ImphbmUifQ.3SL04EtZlUQ2zg22ZGR3xAUFpPTIgyWY2_dYtVAYDTG3d0FjpK5FBZR0QLEWrZvy0h70YS_ycU8XAm7fThDaBA",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "sub"
+    },
+    {
+      "name": "sub has a leading zero",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1zdWItMDAwMDAwMDAwMDQiLCJzdWIiOiIwNDIiLCJwYWdlIjoiZG9vcmtub2NraW5nIiwid3Bfc2l0ZSI6Imh0dHBzOi8vY2FtcGFpZ24uZXhhbXBsZS5vcmciLCJ3cF9sb2dpbiI6ImphbmUifQ.GA78RIl3C5QbPAs2-XHvjLLse4mZGM1vAc8KRs1o6wIG0uIfnq0TLWkH9M0IKz9yMbPxGsWzXC8F2SOypPlmBA",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "sub"
+    },
+    {
+      "name": "sub is zero (no user)",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1zdWItMDAwMDAwMDAwMDUiLCJzdWIiOiIwIiwicGFnZSI6ImRvb3Jrbm9ja2luZyIsIndwX3NpdGUiOiJodHRwczovL2NhbXBhaWduLmV4YW1wbGUub3JnIiwid3BfbG9naW4iOiJqYW5lIn0.nCpCoGcnz0G8hEWZ3i_jnaF0OXmqwQtD_aR2ZZhkRlc_o4vCc5mjARj2DOQmfLZmVvIh2d4Kk4o5VpjfI8KbDg",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "sub"
+    },
+    {
+      "name": "wrong wp_site (another host)",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1zaXRlLTAwMDAwMDAwMDIiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9vdGhlci5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.XsvO8aYBgL3hwXBvGakPetFKXEr05ShIaF8RI0Vak11sDmNxZJQIBMk9ImamVTmnw9mcJKYkujxM4-THgapOAA",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "wp_site"
+    },
+    {
+      "name": "wp_site is a sibling path on the same host",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1zaXRlLTAwMDAwMDAwMDMiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZy9jYW1wYiIsIndwX2xvZ2luIjoiamFuZSJ9.9Oc4cV0PzUz8qywg-0MHennxcYCWQUIUOF2mzytRJYBjjmtTEZms7zYceze8LFvydOgWpK0txHgE_bG-8WlPCQ",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "wp_site"
+    },
+    {
+      "name": "missing wp_site",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1zaXRlLTAwMDAwMDAwMDQiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9sb2dpbiI6ImphbmUifQ.RrGSEWnB03E78sVsJckCEUi3NmNYtqgrovX19sMf8ATQYvsPRC10cZFBiJMgNPKw2g8gjkywDnyDtJZ52f5hAA",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "wp_site"
+    },
+    {
+      "name": "unknown page",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1wYWdlLTAwMDAwMDAwMDEiLCJzdWIiOiI0MiIsInBhZ2UiOiJzZXR0aW5ncyIsIndwX3NpdGUiOiJodHRwczovL2NhbXBhaWduLmV4YW1wbGUub3JnIiwid3BfbG9naW4iOiJqYW5lIn0.5glj5mao1qPXJ97Aj2loo8Yvte4MfBvmBQ4zr6sKP-KXxWbgTV7ezOuXED96d_VAH6v3nCYHbkMDHNEgt2feCA",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "page"
+    },
+    {
+      "name": "page is a path, not a key",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1wYWdlLTAwMDAwMDAwMDIiLCJzdWIiOiI0MiIsInBhZ2UiOiIvYWRtaW4iLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.NT_Nfo1J2Hhop_VyUhA4X84swXIo8H6uEy5E7aav5e-80R7G1ZechGLUKI9HBWL8AYT5B53Q_RhXfzslJa-kAg",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "page"
+    },
+    {
+      "name": "extra header member jwk",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIiwiandrIjp7Imt0eSI6Ik9LUCJ9fQ.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1oZHItMDAwMDAwMDAwMDEiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.AKzkLliLOlKD2hKMD7IzF6pei1G2tNXVjMXH6ICn8T_4vaHLizgFphTJzG1aCBYbip-wQCRjmXKqPCHmUZ_yDQ",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "header"
+    },
+    {
+      "name": "alg none",
+      "token": "eyJhbGciOiJub25lIiwidHlwIjoiYW1hbGZpLWhhbmRvZmYrand0Iiwia2lkIjoid3BrX1Rlc3RLZXlPbmUwMDAwMDAifQ.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1hbGctMDAwMDAwMDAwMDEiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.OwRTUpnMgcA9_yYdsp58e9h0xpHja-qf0MmxKHpVhf3qoJNlMplzyByptQbVr9WEStncMbvfGBkm1Recbd5UAg",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "alg"
+    },
+    {
+      "name": "signature altered",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1zaWctMDAwMDAwMDAwMDEiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.-Bdr-EyEq4TOB77fkdxuHy-ANHeVFlheWRZYTVluRXQmR6rVhmVlIrFLwRYu8S70nN5aI087QlHHjd7yIU93Cw",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "signature"
+    },
+    {
+      "name": "carries wp_email (dropped from the contract, D10)",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1waWktMDAwMDAwMDAwMDEiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSIsIndwX2VtYWlsIjoiamFuZUBleGFtcGxlLm9yZyJ9.Y5vYdo8AJTjMqUWncOXVM92zNOTQlPD_qp72sXWqFV5-z5ChIplYRo0CL0xP0BFNY-5CKgUd35gW2YQ0KdEiAw",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "personal_data"
+    },
+    {
+      "name": "carries civicrm_contact_id (dropped from the contract, D10)",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1waWktMDAwMDAwMDAwMDIiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSIsImNpdmljcm1fY29udGFjdF9pZCI6IjEyMzQifQ.o2zQco_KWv3f1UIFTEknsD5ZplpmMCMHWmemCOv5dDqcKvddLxaendlZmxtiQdlMMMFM6dct9h8LHHalDx4FDA",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "personal_data"
+    },
+    {
+      "name": "carries a claim the contract does not name",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1jbGFpbS0wMDAwMDAwMDEiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSIsInJvbGUiOiJhZG1pbmlzdHJhdG9yIn0.yPv63GGvQMYyH34JYDWI8g_WnDjk1_eyUqELuIGeYfDtiSMmjS30HCXUKXkPXd_6LktrztvqcrnyCPH5TJh9Cw",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "claims"
+    },
+    {
+      "name": "wp_login longer than 60 characters",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJqdGktaGFuZG9mZi1sb2dpbi0wMDAwMDAwMDEiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqampqaiJ9.vMEQNtbwPSPSdCu8R33FzaZ3ogX83XF-uabej60blGnmuV-kuoi8XsDigAB6ImdgaDWB1_7eKUHAQxIflinCBg",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "wp_login"
+    },
+    {
+      "name": "jti too short",
+      "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFtYWxmaS1oYW5kb2ZmK2p3dCIsImtpZCI6Indwa19UZXN0S2V5T25lMDAwMDAwIn0.eyJpc3MiOiJ3cGNfVGVzdENvbm5lY3Rpb24wMDAwMDAwMCIsImF1ZCI6Imh0dHBzOi8vYW1hbGZpbmF0aW9uLnRlc3Qvd3AvaGFuZG9mZiIsImlhdCI6MTc2NTAwMDAyNSwiZXhwIjoxNzY1MDAwMDg1LCJqdGkiOiJzaG9ydC1qdGkiLCJzdWIiOiI0MiIsInBhZ2UiOiJkb29ya25vY2tpbmciLCJ3cF9zaXRlIjoiaHR0cHM6Ly9jYW1wYWlnbi5leGFtcGxlLm9yZyIsIndwX2xvZ2luIjoiamFuZSJ9.mRgTmgN2v9ekGbDc_TQ5Q-70205ULvne5Gbhj6CcrxRhE8aZTC0JijrYsnk5sFnQHFus8RyI3RgnLcIgijbOAw",
+      "now": 1765000030,
+      "verdict": "refuse",
+      "error": "invalid_assertion",
+      "reason": "jti"
+    }
   ]
 }
