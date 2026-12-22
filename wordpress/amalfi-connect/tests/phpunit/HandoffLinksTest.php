@@ -104,6 +104,12 @@ final class HandoffLinksTest extends TestCase {
 		$this->assertStringContainsString( "add_submenu_page( self::SLUG . '-links', 'AmalfiNation', 'Links', Handoff_Capability::CAP, self::SLUG . '-links', array( \$this, 'render_links' ) );", $plugin );
 	}
 
+	/** Stacked links are easy to hit: each is a block at least 24px high. */
+	public function test_the_links_page_gives_each_link_a_full_target(): void {
+		$plugin = (string) file_get_contents( __DIR__ . '/../../includes/class-plugin.php' );
+		$this->assertStringContainsString( '<li><a style="display:block;min-height:24px;padding:8px 0" href="', $plugin );
+	}
+
 	/**
 	 * Structural guard: the only code that can sign a hand-off is Connection_Manager::handoff_form,
 	 * and the only caller is Plugin::handle_handoff (the click). Menu, toolbar, shortcode and the

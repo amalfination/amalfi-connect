@@ -147,6 +147,10 @@ final class HandoffConnectionTest extends TestCase {
 		$m = $this->connected();
 		$this->assertFalse( $m->disconnect( false )->data['server_confirmed'] ?? false, 'no answer at all' );
 
+		$again = $m->disconnect( false );
+		$this->assertTrue( $again->ok );
+		$this->assertFalse( $again->data['server_confirmed'] ?? false, 'a second press tells Amalfi nothing either' );
+
 		$plugin = (string) file_get_contents( __DIR__ . '/../../includes/class-plugin.php' );
 		$this->assertMatchesRegularExpression( "/if \\( ! empty\\( \\\$r->data\\['server_confirmed'\\] \\) \\) \\{\\s*\\/\\/[^\\n]*\\n\\s*self::queue\\(\\)->clear\\(\\);/", $plugin, 'the plugin clears the queue only when confirmed' );
 	}

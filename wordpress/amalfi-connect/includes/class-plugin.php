@@ -611,7 +611,7 @@ final class Plugin {
 		}
 		echo '<ul>';
 		foreach ( $links as $link ) {
-			echo '<li><a href="' . esc_url( $link['href'] ) . '">' . esc_html( $link['label'] ) . ' ↗</a></li>';
+			echo '<li><a style="display:block;min-height:24px;padding:8px 0" href="' . esc_url( $link['href'] ) . '">' . esc_html( $link['label'] ) . ' ↗</a></li>';
 		}
 		echo '</ul></div>';
 	}

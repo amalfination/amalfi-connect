@@ -275,7 +275,8 @@ final class Connection_Manager {
 	public function disconnect( bool $stop_sync ): Connection_Result {
 		$s = $this->state();
 		if ( empty( $s ) ) {
-			return new Connection_Result( true, 'Not connected.', array( 'server_confirmed' => true ) );
+			// Amalfi was not asked, so this is no confirmation: an earlier disconnect may never have reached it.
+			return new Connection_Result( true, 'Not connected.' );
 		}
 		$stop = $stop_sync && 'active' === ( $s['status'] ?? '' );
 		$r    = $this->call( 'POST', '/disconnect', $this->json( array( 'stop_sync' => $stop ) ) );
